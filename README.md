@@ -4,4 +4,4 @@ Android-app för alpin träning: tränaren filmar åkare och varje klipp märks 
 
 Projektet startar om från en specifikation, se [docs/SPEC.md](docs/SPEC.md).
 
-Den tidigare koden finns kvar under taggen `legacy-v0`.
+Den tidigare koden finns kvar på branchen `claude/android-camera-app-o7hIk`.
