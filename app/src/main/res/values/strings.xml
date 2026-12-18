@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Gränssnittstexter på svenska (NF-07). Lägg engelska i values-en/strings.xml. -->
+<resources>
+    <string name="app_name">AlpineCam</string>
+
+    <!-- Allmänt -->
+    <string name="back">Tillbaka</string>
+    <string name="cancel">Avbryt</string>
+    <string name="save">Spara</string>
+    <string name="delete">Radera</string>
+    <string name="ok">OK</string>
+    <string name="more">Mer</string>
+    <string name="all">Alla</string>
+    <string name="none">Ingen</string>
+
+    <!-- Start -->
+    <string name="quick_start">Snabbstart</string>
+    <string name="quick_start_title">Snabbstart – vilka åker?</string>
+    <string name="quick_start_all">Alla aktiva åkare</string>
+    <string name="plan_session">Planera pass</string>
+    <string name="no_sessions">Inga pass än. Tryck på Snabbstart i backen eller planera ett pass i förväg.</string>
+    <string name="no_location">Ingen plats</string>
+    <string name="session_counts">%1$d deltagare · %2$d klipp</string>
+
+    <!-- Status och disciplin -->
+    <string name="status_planned">Planerat</string>
+    <string name="status_ongoing">Pågår</string>
+    <string name="status_finished">Avslutat</string>
+    <string name="discipline_sl">SL</string>
+    <string name="discipline_gs">GS</string>
+    <string name="discipline_sg">SG</string>
+    <string name="discipline_free">Fri åkning</string>
+    <string name="discipline_other">Övrigt</string>
+
+    <!-- Åkarregister -->
+    <string name="racers_title">Åkare och grupper</string>
+    <string name="tab_racers">Åkare</string>
+    <string name="tab_groups">Grupper</string>
+    <string name="add_racer">Ny åkare</string>
+    <string name="edit_racer">Ändra åkare</string>
+    <string name="first_name">Förnamn</string>
+    <string name="last_name">Efternamn</string>
+    <string name="club">Klubb</string>
+    <string name="birth_year_optional">Födelseår (valfritt)</string>
+    <string name="groups">Grupper</string>
+    <string name="archive">Arkivera åkaren</string>
+    <string name="unarchive">Återställ åkaren</string>
+    <string name="archived">Arkiverad</string>
+    <string name="show_archived">Visa arkiverade</string>
+    <string name="search_name">Sök namn</string>
+    <string name="no_racers">Inga åkare här.</string>
+    <string name="add_group">Ny grupp</string>
+    <string name="edit_group">Ändra grupp</string>
+    <string name="group_name">Namn, t.ex. U14</string>
+    <string name="color">Färg</string>
+    <string name="delete_group">Ta bort gruppen</string>
+    <string name="group_not_empty">Gruppen har åkare och kan inte tas bort förrän den är tom.</string>
+    <string name="no_groups">Inga grupper än.</string>
+    <string name="member_count">%1$d åkare</string>
+    <string name="import_csv">Importera CSV</string>
+    <string name="export_csv">Exportera CSV</string>
+    <string name="import_done">Import klar: %1$d nya, %2$d uppdaterade.</string>
+    <string name="import_done_with_errors">Import klar: %1$d nya, %2$d uppdaterade. Rader som inte gick att läsa: %3$s.</string>
+    <string name="import_failed">Filen gick inte att läsa.</string>
+    <string name="export_done">Åkarregistret är exporterat.</string>
+    <string name="export_failed">Exporten misslyckades.</string>
+
+    <!-- Pass -->
+    <string name="new_session">Nytt pass</string>
+    <string name="edit_session">Ändra pass</string>
+    <string name="location">Plats</string>
+    <string name="discipline">Disciplin</string>
+    <string name="note">Anteckning</string>
+    <string name="participants_selected">Deltagare: %1$d valda</string>
+    <string name="add_whole_group">Lägg till hela grupper</string>
+    <string name="no_racers_hint">Lägg upp åkare under Åkare och grupper först.</string>
+    <string name="open_camera">Kamera</string>
+    <string name="finish_session">Avsluta pass</string>
+    <string name="reopen_session">Öppna igen</string>
+    <string name="delete_session">Ta bort pass</string>
+    <string name="delete_session_title">Ta bort passet?</string>
+    <string name="delete_session_text">Passet har %1$d klipp.</string>
+    <string name="delete_clips_too">Radera även de %1$d klippen från telefonen</string>
+    <string name="tab_clips">Klipp (%1$d)</string>
+    <string name="tab_participants">Deltagare (%1$d)</string>
+    <string name="no_participants">Inga deltagare. Tryck på pennan för att välja åkare.</string>
+    <string name="move_up">Flytta upp</string>
+    <string name="move_down">Flytta ned</string>
+
+    <!-- Klipp -->
+    <string name="no_clips">Inga klipp än.</string>
+    <string name="run_number">Åk %1$d</string>
+    <string name="photo">Foto</string>
+    <string name="clip_missing">Filen saknas</string>
+    <string name="no_player">Det finns ingen app som kan visa filen.</string>
+    <string name="retag">Byt åkare</string>
+    <string name="retag_title">Vem är på klippet?</string>
+    <string name="selected_count">%1$d markerade</string>
+    <string name="delete_clips_title">Radera %1$d klipp?</string>
+    <string name="delete_clips_text">Filerna tas bort från telefonen.</string>
+    <string name="unknown_racer">Okänd åkare</string>
+
+    <!-- Kamera -->
+    <string name="unknown_short">Okänd</string>
+    <string name="camera_permission_needed">AlpineCam behöver tillgång till kameran för att filma.</string>
+    <string name="grant_permission">Ge tillgång</string>
+    <string name="camera_error">Kameran kunde inte startas.</string>
+    <string name="save_failed">Klippet kunde inte sparas. Tryck för att stänga.</string>
+    <string name="low_storage_warning">Lite lagring kvar, under 2 GB.</string>
+    <string name="start_recording">Starta inspelning</string>
+    <string name="stop_recording">Stoppa inspelning</string>
+    <string name="take_photo">Ta stillbild</string>
+    <string name="clip_saved">Sparat: %1$s</string>
+    <string name="clip_saved_run">Sparat: %1$s åk %2$d</string>
+    <string name="undo">ÅNGRA</string>
+    <string name="fps_label">%1$d bilder/s</string>
+
+    <!-- Inställningar -->
+    <string name="settings_title">Inställningar</string>
+    <string name="resolution">Upplösning</string>
+    <string name="frame_rate">Bildfrekvens</string>
+    <string name="settings_hint">Bara lägen som telefonens bakre kamera stöder visas. Video spelas in utan ljud.</string>
+</resources>

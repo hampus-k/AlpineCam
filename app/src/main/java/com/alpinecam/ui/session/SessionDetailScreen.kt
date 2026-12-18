@@ -1,0 +1,432 @@
+package com.alpinecam.ui.session
+
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.util.Size
+import android.widget.Toast
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.CameraAlt
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Photo
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.alpinecam.AlpineCamApp
+import com.alpinecam.R
+import com.alpinecam.data.db.ClipEntity
+import com.alpinecam.data.db.ParticipantRacer
+import com.alpinecam.data.db.fullName
+import com.alpinecam.domain.ClipStatus
+import com.alpinecam.domain.ClipType
+import com.alpinecam.domain.FileNaming
+import com.alpinecam.domain.SessionStatus
+import com.alpinecam.ui.common.disciplineLabel
+import com.alpinecam.ui.common.formatDate
+import com.alpinecam.ui.common.formatDuration
+import com.alpinecam.ui.common.statusLabel
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SessionDetailScreen(
+    vm: SessionDetailViewModel,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onCamera: () -> Unit,
+    onDeleted: () -> Unit,
+) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val deleted by vm.deleted.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var tab by rememberSaveable { mutableStateOf(0) }
+    var deleteDialogCount by remember { mutableStateOf<Int?>(null) }
+    var confirmDeleteClips by remember { mutableStateOf<Set<Long>?>(null) }
+    var retagClip by remember { mutableStateOf<ClipEntity?>(null) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.verifyFiles() }
+    LaunchedEffect(deleted) { if (deleted) onDeleted() }
+
+    val session = state.session
+    val selecting = state.selection.isNotEmpty()
+
+    Scaffold(
+        topBar = {
+            if (selecting) {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.selected_count, state.selection.size)) },
+                    navigationIcon = {
+                        IconButton(onClick = vm::clearSelection) { Icon(Icons.Default.Close, stringResource(R.string.cancel)) }
+                    },
+                    actions = {
+                        IconButton(onClick = { confirmDeleteClips = state.selection }) {
+                            Icon(Icons.Default.Delete, stringResource(R.string.delete))
+                        }
+                    },
+                )
+            } else {
+                TopAppBar(
+                    title = { Text(session?.let { formatDate(it.date) }.orEmpty()) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                    },
+                    actions = {
+                        IconButton(onClick = onEdit) { Icon(Icons.Default.Edit, stringResource(R.string.edit_session)) }
+                        IconButton(onClick = { scope.launch { deleteDialogCount = vm.totalClipCount() } }) {
+                            Icon(Icons.Default.Delete, stringResource(R.string.delete_session))
+                        }
+                    },
+                )
+            }
+        },
+    ) { padding ->
+        if (session == null) return@Scaffold
+        Column(Modifier.padding(padding).fillMaxSize()) {
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                Text(
+                    listOf(session.location.ifBlank { stringResource(R.string.no_location) }, disciplineLabel(session.discipline))
+                        .joinToString(" · "),
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                Text(statusLabel(session.status), style = MaterialTheme.typography.labelLarge)
+                if (session.note.isNotBlank()) Text(session.note, style = MaterialTheme.typography.bodyMedium)
+                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button(onClick = onCamera, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) {
+                        Icon(Icons.Default.CameraAlt, null)
+                        Text(stringResource(R.string.open_camera), Modifier.padding(start = 8.dp))
+                    }
+                    if (session.status == SessionStatus.FINISHED) {
+                        OutlinedButton(
+                            onClick = { vm.setStatus(SessionStatus.ONGOING) },
+                            modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                        ) { Text(stringResource(R.string.reopen_session)) }
+                    } else {
+                        OutlinedButton(
+                            onClick = { vm.setStatus(SessionStatus.FINISHED) },
+                            modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                        ) {
+                            Icon(Icons.Default.CheckCircle, null)
+                            Text(stringResource(R.string.finish_session), Modifier.padding(start = 8.dp))
+                        }
+                    }
+                }
+            }
+            TabRow(selectedTabIndex = tab) {
+                Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.tab_clips, state.clipCount)) })
+                Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.tab_participants, state.participants.size)) })
+            }
+            if (tab == 0) {
+                ClipList(
+                    state = state,
+                    onToggleSelect = vm::toggleSelection,
+                    onRetag = { retagClip = it },
+                    onDelete = { confirmDeleteClips = setOf(it.id) },
+                )
+            } else {
+                ParticipantList(state.participants, onMove = vm::moveParticipant)
+            }
+        }
+    }
+
+    deleteDialogCount?.let { count ->
+        var alsoFiles by remember { mutableStateOf(false) }
+        AlertDialog(
+            onDismissRequest = { deleteDialogCount = null },
+            title = { Text(stringResource(R.string.delete_session_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.delete_session_text, count))
+                    if (count > 0) {
+                        Row(
+                            Modifier.fillMaxWidth().clickable { alsoFiles = !alsoFiles },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Checkbox(alsoFiles, { alsoFiles = it })
+                            Text(stringResource(R.string.delete_clips_too, count))
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { deleteDialogCount = null; vm.deleteSession(alsoFiles) }) {
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { deleteDialogCount = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
+    confirmDeleteClips?.let { ids ->
+        AlertDialog(
+            onDismissRequest = { confirmDeleteClips = null },
+            title = { Text(stringResource(R.string.delete_clips_title, ids.size)) },
+            text = { Text(stringResource(R.string.delete_clips_text)) },
+            confirmButton = {
+                TextButton(onClick = { vm.deleteClips(ids); confirmDeleteClips = null }) {
+                    Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = { TextButton(onClick = { confirmDeleteClips = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
+    retagClip?.let { clip ->
+        AlertDialog(
+            onDismissRequest = { retagClip = null },
+            title = { Text(stringResource(R.string.retag_title)) },
+            text = {
+                LazyColumn {
+                    item {
+                        RetagOption(stringResource(R.string.unknown_racer), clip.racerId == null) {
+                            vm.retag(clip.id, null); retagClip = null
+                        }
+                    }
+                    items(state.participants, key = { it.racer.id }) { p ->
+                        RetagOption(p.racer.fullName, clip.racerId == p.racer.id) {
+                            vm.retag(clip.id, p.racer.id); retagClip = null
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = { retagClip = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+}
+
+@Composable
+private fun RetagOption(label: String, current: Boolean, onClick: () -> Unit) {
+    Text(
+        label,
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(vertical = 16.dp),
+    )
+}
+
+private val timeFormat = DateTimeFormatter.ofPattern("HH:mm:ss")
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun ClipList(
+    state: SessionDetailState,
+    onToggleSelect: (Long) -> Unit,
+    onRetag: (ClipEntity) -> Unit,
+    onDelete: (ClipEntity) -> Unit,
+) {
+    val context = LocalContext.current
+    if (state.clipGroups.isEmpty()) {
+        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.no_clips))
+        }
+        return
+    }
+    val selecting = state.selection.isNotEmpty()
+    LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
+        state.clipGroups.forEach { group ->
+            item(key = "header-${group.racer?.id ?: "unknown"}") {
+                Text(
+                    group.racer?.fullName ?: stringResource(R.string.unknown_racer),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                )
+            }
+            items(group.clips, key = { it.id }) { clip ->
+                var menuOpen by remember { mutableStateOf(false) }
+                val selected = clip.id in state.selection
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                        .combinedClickable(
+                            onClick = {
+                                if (selecting) onToggleSelect(clip.id) else openClip(context, clip)
+                            },
+                            onLongClick = { onToggleSelect(clip.id) },
+                        )
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ClipThumbnail(clip)
+                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                        val runText = clip.runNumber?.let { stringResource(R.string.run_number, it) }
+                        val kind = if (clip.type == ClipType.VIDEO) formatDuration(clip.durationMs) else stringResource(R.string.photo)
+                        Text(
+                            listOfNotNull(runText, kind).joinToString(" · "),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text(
+                            Instant.ofEpochMilli(clip.startedAt).atZone(ZoneId.systemDefault()).format(timeFormat),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        if (clip.status == ClipStatus.MISSING) {
+                            Text(
+                                stringResource(R.string.clip_missing),
+                                color = MaterialTheme.colorScheme.error,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    }
+                    Box {
+                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
+                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.retag)) },
+                                onClick = { menuOpen = false; onRetag(clip) },
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.delete)) },
+                                onClick = { menuOpen = false; onDelete(clip) },
+                            )
+                        }
+                    }
+                }
+                HorizontalDivider()
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClipThumbnail(clip: ClipEntity) {
+    val context = LocalContext.current
+    val bitmap by produceState<Bitmap?>(null, clip.uri, clip.status) {
+        val uri = clip.uri
+        value = if (uri != null && clip.status == ClipStatus.DONE) {
+            (context.applicationContext as AlpineCamApp).container.storage.thumbnail(Uri.parse(uri), Size(320, 180))
+        } else {
+            null
+        }
+    }
+    Box(
+        Modifier.width(112.dp).height(63.dp).background(Color.DarkGray),
+        contentAlignment = Alignment.Center,
+    ) {
+        val bmp = bitmap
+        if (bmp != null) {
+            Image(bmp.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        } else {
+            Icon(
+                if (clip.type == ClipType.VIDEO) Icons.Default.Videocam else Icons.Default.Photo,
+                null,
+                tint = Color.White,
+            )
+        }
+    }
+}
+
+/** Öppnar klippet i telefonens egen spelare eller bildvisare (IN-12). */
+private fun openClip(context: android.content.Context, clip: ClipEntity) {
+    val uri = clip.uri ?: return
+    if (clip.status == ClipStatus.MISSING) {
+        Toast.makeText(context, R.string.clip_missing, Toast.LENGTH_SHORT).show()
+        return
+    }
+    val intent = Intent(Intent.ACTION_VIEW)
+        .setDataAndType(Uri.parse(uri), FileNaming.mimeType(clip.type))
+        .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    try {
+        context.startActivity(intent)
+    } catch (e: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.no_player, Toast.LENGTH_SHORT).show()
+    }
+}
+
+@Composable
+private fun ParticipantList(participants: List<ParticipantRacer>, onMove: (Long, Int) -> Unit) {
+    if (participants.isEmpty()) {
+        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.no_participants))
+        }
+        return
+    }
+    LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
+        itemsIndexed(participants, key = { _, p -> p.racer.id }) { index, p ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("${index + 1}.", Modifier.width(36.dp), style = MaterialTheme.typography.titleMedium)
+                Text(p.racer.fullName, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                IconButton(onClick = { onMove(p.racer.id, -1) }, enabled = index > 0) {
+                    Icon(Icons.Default.ArrowUpward, stringResource(R.string.move_up))
+                }
+                IconButton(onClick = { onMove(p.racer.id, 1) }, enabled = index < participants.lastIndex) {
+                    Icon(Icons.Default.ArrowDownward, stringResource(R.string.move_down))
+                }
+            }
+            HorizontalDivider()
+        }
+    }
+}

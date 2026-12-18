@@ -1,0 +1,113 @@
+package com.alpinecam.data.db
+
+import androidx.room.ColumnInfo
+import androidx.room.Embedded
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+import com.alpinecam.domain.ClipStatus
+import com.alpinecam.domain.ClipType
+import com.alpinecam.domain.Discipline
+import com.alpinecam.domain.SessionStatus
+import java.time.LocalDate
+
+@Entity(tableName = "racers")
+data class RacerEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val firstName: String,
+    val lastName: String,
+    val club: String,
+    val birthYear: Int? = null,
+    val archived: Boolean = false,
+)
+
+val RacerEntity.fullName: String get() = "$firstName $lastName".trim()
+
+@Entity(tableName = "ski_groups")
+data class GroupEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val club: String,
+    /** ARGB-färg för snabb igenkänning. */
+    val color: Int,
+)
+
+@Entity(
+    tableName = "racer_groups",
+    primaryKeys = ["racerId", "groupId"],
+    foreignKeys = [
+        ForeignKey(entity = RacerEntity::class, parentColumns = ["id"], childColumns = ["racerId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = GroupEntity::class, parentColumns = ["id"], childColumns = ["groupId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("groupId")],
+)
+data class RacerGroupCrossRef(
+    val racerId: Long,
+    val groupId: Long,
+)
+
+@Entity(tableName = "sessions")
+data class SessionEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: LocalDate,
+    val location: String = "",
+    val discipline: Discipline = Discipline.FREE,
+    val note: String = "",
+    val status: SessionStatus = SessionStatus.PLANNED,
+)
+
+@Entity(
+    tableName = "participants",
+    primaryKeys = ["sessionId", "racerId"],
+    foreignKeys = [
+        ForeignKey(entity = SessionEntity::class, parentColumns = ["id"], childColumns = ["sessionId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = RacerEntity::class, parentColumns = ["id"], childColumns = ["racerId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("racerId")],
+)
+data class ParticipantEntity(
+    val sessionId: Long,
+    val racerId: Long,
+    val startOrder: Int,
+)
+
+@Entity(
+    tableName = "clips",
+    foreignKeys = [
+        ForeignKey(entity = SessionEntity::class, parentColumns = ["id"], childColumns = ["sessionId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(entity = RacerEntity::class, parentColumns = ["id"], childColumns = ["racerId"], onDelete = ForeignKey.SET_NULL),
+    ],
+    indices = [Index("sessionId"), Index("racerId"), Index("status")],
+)
+data class ClipEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sessionId: Long,
+    val racerId: Long?,
+    val type: ClipType,
+    /** Epoch-millisekunder när inspelningen startade. */
+    val startedAt: Long,
+    val durationMs: Long = 0,
+    /** MediaStore-URI. Null tills filen är klar. */
+    val uri: String? = null,
+    /** Filnamn med ändelse, som det skrevs till MediaStore. */
+    val fileName: String,
+    /** MediaStore RELATIVE_PATH, t.ex. `Movies/AlpineCam/2026-12-18_Are_SL/`. */
+    val relativePath: String,
+    val runNumber: Int? = null,
+    val note: String = "",
+    val status: ClipStatus = ClipStatus.RECORDING,
+)
+
+/** Ett pass med antal klipp och deltagare, för passlistan. */
+data class SessionWithCounts(
+    @Embedded val session: SessionEntity,
+    @ColumnInfo(name = "clipCount") val clipCount: Int,
+    @ColumnInfo(name = "participantCount") val participantCount: Int,
+)
+
+/** En deltagare med åkarens uppgifter, i startordning. */
+data class ParticipantRacer(
+    @Embedded val racer: RacerEntity,
+    @ColumnInfo(name = "startOrder") val startOrder: Int,
+)
