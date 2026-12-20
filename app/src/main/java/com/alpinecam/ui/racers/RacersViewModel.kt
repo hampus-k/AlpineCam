@@ -8,6 +8,7 @@ import com.alpinecam.R
 import com.alpinecam.data.RacerRepository
 import com.alpinecam.data.db.GroupEntity
 import com.alpinecam.data.db.RacerEntity
+import com.alpinecam.ui.common.sslkErrorMessage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -26,6 +27,8 @@ data class RacersUiState(
     val racers: List<RacerRow> = emptyList(),
     val groups: List<GroupRow> = emptyList(),
     val query: String = "",
+    val sslkLoggedIn: Boolean = false,
+    val sslkBusy: Boolean = false,
     val groupFilter: Long? = null,
     val showArchived: Boolean = false,
 )
@@ -40,7 +43,9 @@ class RacersViewModel(private val container: AppContainer) : ViewModel() {
     private val _message = MutableStateFlow<UiMessage?>(null)
     val message: StateFlow<UiMessage?> = _message.asStateFlow()
 
-    val state: StateFlow<RacersUiState> = combine(
+    private val sslkBusy = MutableStateFlow(false)
+
+    private val base = combine(
         repo.racers, repo.groups, repo.memberships, filters,
     ) { racers, groups, memberships, (query, groupFilter, showArchived) ->
         val groupsById = groups.associateBy { it.id }
@@ -59,7 +64,27 @@ class RacersViewModel(private val container: AppContainer) : ViewModel() {
             groupFilter = groupFilter,
             showArchived = showArchived,
         )
+    }
+
+    val state: StateFlow<RacersUiState> = combine(base, container.sslk.account, sslkBusy) { s, account, busy ->
+        s.copy(sslkLoggedIn = account.loggedIn, sslkBusy = busy)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RacersUiState())
+
+    /** Hämtar åkarna från SSLK Pass (SP-02). */
+    fun syncSslk() {
+        if (sslkBusy.value) return
+        viewModelScope.launch {
+            sslkBusy.value = true
+            _message.value = try {
+                val r = container.sslk.syncRiders()
+                UiMessage(R.string.sslk_sync_done, listOf(r.created, r.updated, r.archived))
+            } catch (e: Exception) {
+                sslkErrorMessage(e)
+            } finally {
+                sslkBusy.value = false
+            }
+        }
+    }
 
     fun setQuery(q: String) = filters.value.let { filters.value = it.copy(first = q) }
     fun setGroupFilter(id: Long?) = filters.value.let { filters.value = it.copy(second = id) }

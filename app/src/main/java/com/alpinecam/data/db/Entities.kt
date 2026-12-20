@@ -12,7 +12,7 @@ import com.alpinecam.domain.Discipline
 import com.alpinecam.domain.SessionStatus
 import java.time.LocalDate
 
-@Entity(tableName = "racers")
+@Entity(tableName = "racers", indices = [Index(value = ["sslkId"], unique = true)])
 data class RacerEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val firstName: String,
@@ -20,7 +20,11 @@ data class RacerEntity(
     val club: String,
     val birthYear: Int? = null,
     val archived: Boolean = false,
+    /** Åkarens id i SSLK Pass. Null för lokala åkare. SSLK-åkare ändras bara i SSLK Pass (SP-03). */
+    val sslkId: String? = null,
 )
+
+val RacerEntity.fromSslk: Boolean get() = sslkId != null
 
 val RacerEntity.fullName: String get() = "$firstName $lastName".trim()
 
@@ -55,6 +59,10 @@ data class SessionEntity(
     val discipline: Discipline = Discipline.FREE,
     val note: String = "",
     val status: SessionStatus = SessionStatus.PLANNED,
+    /** Kopplat pass i SSLK Pass (SP-04). */
+    val sslkSessionId: String? = null,
+    /** Rubrik på det kopplade SSLK-passet, för visning. */
+    val sslkSessionTitle: String? = null,
 )
 
 @Entity(
@@ -97,6 +105,12 @@ data class ClipEntity(
     val runNumber: Int? = null,
     val note: String = "",
     val status: ClipStatus = ClipStatus.RECORDING,
+    /** YouTube-videons id när klippet är uppladdat. */
+    val youtubeId: String? = null,
+    /** Filmens id i SSLK Pass när klippet är publicerat där (SP-05). */
+    val sslkVideoId: String? = null,
+    /** Klippet har ändrats (ny åkare eller länk) efter publiceringen och filmen behöver uppdateras (SP-08). */
+    @ColumnInfo(defaultValue = "0") val sslkNeedsUpdate: Boolean = false,
 )
 
 /** Ett pass med antal klipp och deltagare, för passlistan. */

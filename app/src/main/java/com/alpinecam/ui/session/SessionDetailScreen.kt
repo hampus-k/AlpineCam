@@ -47,7 +47,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
@@ -83,7 +87,10 @@ import com.alpinecam.data.db.fullName
 import com.alpinecam.domain.ClipStatus
 import com.alpinecam.domain.ClipType
 import com.alpinecam.domain.FileNaming
+import com.alpinecam.data.sslk.PublishStatus
+import com.alpinecam.data.sslk.SslkRepository
 import com.alpinecam.domain.SessionStatus
+import com.alpinecam.domain.YouTubeLinks
 import com.alpinecam.ui.common.disciplineLabel
 import com.alpinecam.ui.common.formatDate
 import com.alpinecam.ui.common.formatDuration
@@ -109,6 +116,17 @@ fun SessionDetailScreen(
     var deleteDialogCount by remember { mutableStateOf<Int?>(null) }
     var confirmDeleteClips by remember { mutableStateOf<Set<Long>?>(null) }
     var retagClip by remember { mutableStateOf<ClipEntity?>(null) }
+    var youtubeClip by remember { mutableStateOf<ClipEntity?>(null) }
+    val picker by vm.picker.collectAsStateWithLifecycle()
+    val message by vm.message.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+
+    LaunchedEffect(message) {
+        val m = message ?: return@LaunchedEffect
+        snackbar.showSnackbar(context.getString(m.res, *m.args.toTypedArray()))
+        vm.messageShown()
+    }
 
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.verifyFiles() }
     LaunchedEffect(deleted) { if (deleted) onDeleted() }
@@ -145,6 +163,7 @@ fun SessionDetailScreen(
                 )
             }
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         if (session == null) return@Scaffold
         Column(Modifier.padding(padding).fillMaxSize()) {
@@ -177,6 +196,9 @@ fun SessionDetailScreen(
                     }
                 }
             }
+            if (state.sslkLoggedIn || session.sslkSessionId != null) {
+                SslkPanel(state, session, onPick = vm::openSslkPicker, onPublish = vm::publishToSslk)
+            }
             TabRow(selectedTabIndex = tab) {
                 Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.tab_clips, state.clipCount)) })
                 Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.tab_participants, state.participants.size)) })
@@ -186,6 +208,7 @@ fun SessionDetailScreen(
                     state = state,
                     onToggleSelect = vm::toggleSelection,
                     onRetag = { retagClip = it },
+                    onYoutube = { youtubeClip = it },
                     onDelete = { confirmDeleteClips = setOf(it.id) },
                 )
             } else {
@@ -236,6 +259,38 @@ fun SessionDetailScreen(
         )
     }
 
+    youtubeClip?.let { clip ->
+        YoutubeLinkDialog(
+            clip = clip,
+            onDismiss = { youtubeClip = null },
+            onSave = { link -> vm.setYoutubeLink(clip.id, link).also { ok -> if (ok) youtubeClip = null } },
+        )
+    }
+
+    picker?.let { p ->
+        AlertDialog(
+            onDismissRequest = vm::closeSslkPicker,
+            title = { Text(stringResource(R.string.sslk_pick_session)) },
+            text = {
+                val list = p.candidates
+                when {
+                    list == null -> LinearProgressIndicator(Modifier.fillMaxWidth())
+                    else -> LazyColumn {
+                        if (list.isEmpty()) item { Text(stringResource(R.string.sslk_no_sessions)) }
+                        items(list, key = { it.id }) { s ->
+                            RetagOption(SslkRepository.titleOf(s), s.id == session?.sslkSessionId) { vm.linkSslkSession(s) }
+                        }
+                        if (session?.sslkSessionId != null) {
+                            item { RetagOption(stringResource(R.string.sslk_unlink_session), false) { vm.linkSslkSession(null) } }
+                        }
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = { TextButton(onClick = vm::closeSslkPicker) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
     retagClip?.let { clip ->
         AlertDialog(
             onDismissRequest = { retagClip = null },
@@ -278,6 +333,7 @@ private fun ClipList(
     state: SessionDetailState,
     onToggleSelect: (Long) -> Unit,
     onRetag: (ClipEntity) -> Unit,
+    onYoutube: (ClipEntity) -> Unit,
     onDelete: (ClipEntity) -> Unit,
 ) {
     val context = LocalContext.current
@@ -330,6 +386,17 @@ private fun ClipList(
                             Instant.ofEpochMilli(clip.startedAt).atZone(ZoneId.systemDefault()).format(timeFormat),
                             style = MaterialTheme.typography.bodyMedium,
                         )
+                        val badges = listOfNotNull(
+                            if (clip.youtubeId != null) stringResource(R.string.youtube_badge) else null,
+                            when {
+                                clip.sslkVideoId != null && clip.sslkNeedsUpdate -> stringResource(R.string.sslk_needs_update)
+                                clip.sslkVideoId != null -> stringResource(R.string.sslk_published)
+                                else -> null
+                            },
+                        )
+                        if (badges.isNotEmpty()) {
+                            Text(badges.joinToString(" · "), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                        }
                         if (clip.status == ClipStatus.MISSING) {
                             Text(
                                 stringResource(R.string.clip_missing),
@@ -345,6 +412,12 @@ private fun ClipList(
                                 text = { Text(stringResource(R.string.retag)) },
                                 onClick = { menuOpen = false; onRetag(clip) },
                             )
+                            if (clip.type == ClipType.VIDEO) {
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.youtube_link)) },
+                                    onClick = { menuOpen = false; onYoutube(clip) },
+                                )
+                            }
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.delete)) },
                                 onClick = { menuOpen = false; onDelete(clip) },
@@ -356,6 +429,94 @@ private fun ClipList(
             }
         }
     }
+}
+
+/** SSLK-pass och publicering för passet (SP-04, SP-05). */
+@Composable
+private fun SslkPanel(
+    state: SessionDetailState,
+    session: com.alpinecam.data.db.SessionEntity,
+    onPick: () -> Unit,
+    onPublish: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.sslk_session), style = MaterialTheme.typography.labelLarge)
+                Text(session.sslkSessionTitle ?: stringResource(R.string.sslk_session_none), style = MaterialTheme.typography.bodyLarge)
+            }
+            if (state.sslkLoggedIn) {
+                TextButton(onClick = onPick, modifier = Modifier.heightIn(min = 48.dp)) {
+                    Text(stringResource(if (session.sslkSessionId == null) R.string.sslk_link_session else R.string.sslk_change_session))
+                }
+            }
+        }
+        val status = state.publishStatus
+        val working = status is PublishStatus.Waiting || status is PublishStatus.Running
+        if (state.sslkLoggedIn) {
+            Button(
+                onClick = onPublish,
+                enabled = state.sslkPending > 0 && !working,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+            ) {
+                Text(
+                    if (state.sslkPending > 0) stringResource(R.string.sslk_publish, state.sslkPending)
+                    else stringResource(R.string.sslk_publish_none)
+                )
+            }
+        }
+        when (status) {
+            PublishStatus.Idle -> Unit
+            PublishStatus.Waiting -> Text(stringResource(R.string.sslk_publish_waiting))
+            PublishStatus.Running -> LinearProgressIndicator(Modifier.fillMaxWidth())
+            is PublishStatus.Done -> {
+                val r = status.result
+                Text(stringResource(R.string.sslk_publish_done, r.created, r.updated, r.deleted))
+                r.errors.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+            is PublishStatus.Failed -> Text(
+                if (status.loggedOut) stringResource(R.string.sslk_expired) else stringResource(R.string.sslk_publish_failed, status.message),
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+        if (state.sslkMissingYoutube > 0) {
+            Text(stringResource(R.string.sslk_publish_hint, state.sslkMissingYoutube), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** Klistra in en YouTube-länk på ett klipp, tills YouTube-synken finns i appen. */
+@Composable
+private fun YoutubeLinkDialog(clip: ClipEntity, onDismiss: () -> Unit, onSave: (String) -> Boolean) {
+    var link by rememberSaveable { mutableStateOf(clip.youtubeId?.let { YouTubeLinks.shareUrl(it) }.orEmpty()) }
+    var invalid by remember { mutableStateOf(false) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.youtube_link_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.youtube_link_hint), style = MaterialTheme.typography.bodyMedium)
+                OutlinedTextField(
+                    value = link,
+                    onValueChange = { link = it; invalid = false },
+                    singleLine = true,
+                    isError = invalid,
+                    supportingText = { if (invalid) Text(stringResource(R.string.youtube_link_invalid)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (clip.youtubeId != null) {
+                    TextButton(onClick = { onSave("") }) { Text(stringResource(R.string.remove)) }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { invalid = !onSave(link) }, enabled = link.isNotBlank()) { Text(stringResource(R.string.save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+    )
 }
 
 @Composable

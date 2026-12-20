@@ -24,6 +24,9 @@ abstract class RacerDao {
     @Query("SELECT * FROM racers WHERE id = :id")
     abstract suspend fun get(id: Long): RacerEntity?
 
+    @Query("SELECT * FROM racers WHERE sslkId IS NOT NULL")
+    abstract suspend fun getSslkRacers(): List<RacerEntity>
+
     @Insert
     abstract suspend fun insert(racer: RacerEntity): Long
 

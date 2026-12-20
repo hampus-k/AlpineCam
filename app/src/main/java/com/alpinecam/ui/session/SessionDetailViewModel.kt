@@ -7,7 +7,15 @@ import com.alpinecam.data.db.ClipEntity
 import com.alpinecam.data.db.ParticipantRacer
 import com.alpinecam.data.db.RacerEntity
 import com.alpinecam.data.db.SessionEntity
+import com.alpinecam.data.sslk.PublishStatus
+import com.alpinecam.data.sslk.SslkPublishWorker
 import com.alpinecam.domain.SessionStatus
+import com.alpinecam.domain.SslkAction
+import com.alpinecam.domain.SslkPublish
+import com.alpinecam.domain.SslkSession
+import com.alpinecam.domain.YouTubeLinks
+import com.alpinecam.ui.common.sslkErrorMessage
+import com.alpinecam.ui.racers.UiMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -26,7 +34,16 @@ data class SessionDetailState(
     val clipGroups: List<ClipGroup> = emptyList(),
     val clipCount: Int = 0,
     val selection: Set<Long> = emptySet(),
+    val sslkLoggedIn: Boolean = false,
+    /** Antal klipp som skapas, uppdateras eller tas bort i SSLK Pass vid publicering. */
+    val sslkPending: Int = 0,
+    /** Klipp på SSLK-åkare som saknar YouTube-länk. */
+    val sslkMissingYoutube: Int = 0,
+    val publishStatus: PublishStatus = PublishStatus.Idle,
 )
+
+/** Val av SSLK-pass att koppla (SP-04). [candidates] null medan listan hämtas. */
+data class SslkPicker(val candidates: List<SslkSession>? = null)
 
 class SessionDetailViewModel(private val container: AppContainer, private val sessionId: Long) : ViewModel() {
     private val selection = MutableStateFlow<Set<Long>>(emptySet())
@@ -34,7 +51,7 @@ class SessionDetailViewModel(private val container: AppContainer, private val se
     private val _deleted = MutableStateFlow(false)
     val deleted: StateFlow<Boolean> = _deleted.asStateFlow()
 
-    val state: StateFlow<SessionDetailState> = combine(
+    private val base = combine(
         container.sessions.observe(sessionId),
         container.sessions.observeParticipants(sessionId),
         container.clips.observeForSession(sessionId),
@@ -56,8 +73,66 @@ class SessionDetailViewModel(private val container: AppContainer, private val se
             clipGroups = groups,
             clipCount = clips.size,
             selection = selected.filter { id -> clips.any { it.id == id } }.toSet(),
+            sslkPending = clips.count { c ->
+                val sslkId = c.racerId?.let { racersById[it] }?.sslkId
+                SslkPublish.action(c.youtubeId, sslkId, c.sslkVideoId, c.sslkNeedsUpdate) != SslkAction.NONE
+            },
+            sslkMissingYoutube = clips.count { c ->
+                c.youtubeId == null && c.racerId?.let { racersById[it] }?.sslkId != null
+            },
         )
+    }
+
+    val state: StateFlow<SessionDetailState> = combine(
+        base,
+        container.sslk.account,
+        SslkPublishWorker.status(container.appContext, sessionId),
+    ) { s, account, publish ->
+        s.copy(sslkLoggedIn = account.loggedIn, publishStatus = publish)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SessionDetailState())
+
+    private val _picker = MutableStateFlow<SslkPicker?>(null)
+    val picker: StateFlow<SslkPicker?> = _picker.asStateFlow()
+
+    private val _message = MutableStateFlow<UiMessage?>(null)
+    val message: StateFlow<UiMessage?> = _message.asStateFlow()
+
+    fun messageShown() {
+        _message.value = null
+    }
+
+    /** Hämtar SSLK-passen runt passets datum och visar valet (SP-04). */
+    fun openSslkPicker() {
+        val date = state.value.session?.date ?: return
+        _picker.value = SslkPicker()
+        viewModelScope.launch {
+            try {
+                _picker.value = SslkPicker(container.sslk.sessionCandidates(date))
+            } catch (e: Exception) {
+                _picker.value = null
+                _message.value = sslkErrorMessage(e)
+            }
+        }
+    }
+
+    fun closeSslkPicker() {
+        _picker.value = null
+    }
+
+    fun linkSslkSession(s: SslkSession?) {
+        _picker.value = null
+        viewModelScope.launch { container.sslk.linkSession(sessionId, s) }
+    }
+
+    /** Köar publiceringen; den körs när telefonen har nät (SP-05, SP-07). */
+    fun publishToSslk() = SslkPublishWorker.enqueue(container.appContext, sessionId)
+
+    /** Sparar en inklistrad YouTube-länk. Returnerar false om länken inte går att läsa. */
+    fun setYoutubeLink(clipId: Long, link: String): Boolean {
+        val id = if (link.isBlank()) null else YouTubeLinks.parseId(link) ?: return false
+        viewModelScope.launch { container.sslk.setYoutubeId(clipId, id) }
+        return true
+    }
 
     /** Kontrollerar att filerna finns kvar. Körs när skärmen visas. */
     fun verifyFiles() {
