@@ -68,10 +68,20 @@ class CameraController(context: Context) {
     private var recording: Recording? = null
     private var lifecycleOwner: LifecycleOwner? = null
 
+    /** Nästa klipp som ska starta så fort det pågående är sparat (byte av åkare under inspelning). */
+    private class PendingStart(
+        val fileName: String,
+        val relativePath: String,
+        val onEvent: (RecordingEvent) -> Unit,
+        val onStarted: (Boolean) -> Unit,
+    )
+    private var pendingStart: PendingStart? = null
+
     private val _zoom = MutableStateFlow(ZoomInfo())
     val zoom: StateFlow<ZoomInfo> = _zoom.asStateFlow()
 
-    val isRecording: Boolean get() = recording != null
+    /** Sant även i det korta glappet mellan två klipp vid byte av åkare. */
+    val isRecording: Boolean get() = recording != null || pendingStart != null
 
     private val orientationListener = object : OrientationEventListener(appContext) {
         override fun onOrientationChanged(orientation: Int) {
@@ -186,6 +196,11 @@ class CameraController(context: Context) {
                     is VideoRecordEvent.Status -> onEvent(RecordingEvent.Progress(durationMs))
                     is VideoRecordEvent.Finalize -> {
                         recording = null
+                        // Starta nästa klipp innan det förra rapporteras, så att glappet blir så kort som möjligt.
+                        pendingStart?.let { next ->
+                            pendingStart = null
+                            next.onStarted(startRecording(next.fileName, next.relativePath, next.onEvent))
+                        }
                         val uri = event.outputResults.outputUri.takeIf { it != Uri.EMPTY }
                         val usable = !event.hasError() || event.error in USABLE_ERRORS
                         onEvent(RecordingEvent.Finished(if (usable) uri else null, durationMs, event.error))
@@ -196,7 +211,30 @@ class CameraController(context: Context) {
         return true
     }
 
+    /**
+     * Avslutar det pågående klippet och startar ett nytt så fort det är sparat. CameraX tillåter
+     * bara en inspelning åt gången, så det blir ett kort glapp (en bråkdel av en sekund) mellan klippen.
+     * [onStarted] anropas med om det nya klippet kom igång. Returnerar false om ingen inspelning pågår.
+     */
+    fun switchRecording(
+        fileName: String,
+        relativePath: String,
+        onEvent: (RecordingEvent) -> Unit,
+        onStarted: (Boolean) -> Unit,
+    ): Boolean {
+        val current = recording ?: return false
+        if (pendingStart != null) return false
+        pendingStart = PendingStart(fileName, relativePath, onEvent, onStarted)
+        current.stop()
+        return true
+    }
+
+    /** Stoppar inspelningen. Ett väntande klipp från [switchRecording] startas då inte. */
     fun stopRecording() {
+        pendingStart?.let { next ->
+            pendingStart = null
+            next.onStarted(false)
+        }
         recording?.stop()
     }
 

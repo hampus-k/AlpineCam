@@ -92,6 +92,8 @@ Kameran är alltid igång under passet, och tränaren byter åkare direkt i kame
 | IN-11 | Klipplista per pass, grupperad per åkare, med miniatyrbild och åknummer. | Ska |
 | IN-12 | Öppna ett klipp i telefonens egen videospelare. Appen har ingen egen uppspelning i MVP. | Ska |
 | IN-13 | Radera klipp, ett i taget eller flera markerade. | Ska |
+| IN-14 | Byta åkare under pågående inspelning: ett tryck på en annan åkare avslutar klippet och startar direkt ett nytt för den åkaren (ett klipp per åkare, kort glapp mellan klippen). | Ska |
+| IN-15 | I liggande läge ligger åkarlistan och kontrollerna i smala kolumner längs kanterna och statusen i en kompakt rad, så att bilden får mest plats. | Ska |
 
 ## Lagring och metadata
 
