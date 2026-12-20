@@ -1,6 +1,15 @@
 package com.alpinecam.ui.session
 
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import com.alpinecam.data.youtube.YouTubeSyncStatus
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
@@ -121,6 +130,19 @@ fun SessionDetailScreen(
     val message by vm.message.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
+    // Notisen visar uppladdningens förlopp. Synken körs även om användaren säger nej.
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+        vm.syncToYoutube()
+    }
+    val startYoutubeSync = {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            vm.syncToYoutube()
+        }
+    }
 
     LaunchedEffect(message) {
         val m = message ?: return@LaunchedEffect
@@ -195,6 +217,9 @@ fun SessionDetailScreen(
                         }
                     }
                 }
+            }
+            if (state.youtubeConnected || state.youtubePending > 0) {
+                YouTubePanel(state, onSync = startYoutubeSync, onCancel = vm::cancelYoutubeSync)
             }
             if (state.sslkLoggedIn || session.sslkSessionId != null) {
                 SslkPanel(state, session, onPick = vm::openSslkPicker, onPublish = vm::publishToSslk)
@@ -412,6 +437,17 @@ private fun ClipList(
                                 text = { Text(stringResource(R.string.retag)) },
                                 onClick = { menuOpen = false; onRetag(clip) },
                             )
+                            clip.youtubeId?.let { id ->
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.copy_link)) },
+                                    onClick = {
+                                        menuOpen = false
+                                        val clipboard = context.getSystemService(ClipboardManager::class.java)
+                                        clipboard.setPrimaryClip(ClipData.newPlainText("YouTube", YouTubeLinks.shareUrl(id)))
+                                        Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
+                                    },
+                                )
+                            }
                             if (clip.type == ClipType.VIDEO) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(R.string.youtube_link)) },
@@ -427,6 +463,64 @@ private fun ClipList(
                 }
                 HorizontalDivider()
             }
+        }
+    }
+}
+
+/** Uppladdning av passets videoklipp till YouTube. */
+@Composable
+private fun YouTubePanel(state: SessionDetailState, onSync: () -> Unit, onCancel: () -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        val status = state.youtubeStatus
+        val working = status is YouTubeSyncStatus.Waiting || status is YouTubeSyncStatus.Running
+        if (!state.youtubeConnected) {
+            Text(stringResource(R.string.youtube_not_connected), style = MaterialTheme.typography.bodyMedium)
+            return@Column
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(
+                onClick = onSync,
+                enabled = state.youtubePending > 0 && !working,
+                modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+            ) {
+                Text(
+                    if (state.youtubePending > 0) stringResource(R.string.youtube_sync, state.youtubePending)
+                    else stringResource(R.string.youtube_sync_none)
+                )
+            }
+            if (working) {
+                OutlinedButton(onClick = onCancel, modifier = Modifier.heightIn(min = 56.dp)) {
+                    Text(stringResource(R.string.youtube_sync_cancel))
+                }
+            }
+        }
+        when (status) {
+            YouTubeSyncStatus.Idle -> Unit
+            YouTubeSyncStatus.Waiting -> Text(
+                stringResource(if (state.youtubeWifiOnly) R.string.youtube_waiting_wifi else R.string.youtube_waiting)
+            )
+            is YouTubeSyncStatus.Running -> {
+                val p = status.progress
+                if (p == null) {
+                    Text(stringResource(R.string.youtube_sync_starting))
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                } else {
+                    Text(stringResource(R.string.youtube_sync_progress, p.clipIndex, p.clipCount, p.percent))
+                    LinearProgressIndicator(progress = { p.percent / 100f }, modifier = Modifier.fillMaxWidth())
+                }
+            }
+            is YouTubeSyncStatus.Done -> {
+                Text(stringResource(R.string.youtube_sync_done, status.uploaded))
+                status.errors.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+            is YouTubeSyncStatus.Failed -> Text(
+                if (status.needsLogin) stringResource(R.string.youtube_sync_needs_login)
+                else stringResource(R.string.youtube_sync_failed, status.message),
+                color = MaterialTheme.colorScheme.error,
+            )
         }
     }
 }

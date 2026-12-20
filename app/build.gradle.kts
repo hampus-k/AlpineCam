@@ -13,8 +13,20 @@ android {
         applicationId = "com.alpinecam"
         minSdk = 29
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
+    }
+
+    signingConfigs {
+        // Fast debug-nyckel i repot, så att alla CI-byggen har samma signatur. Googles OAuth-klient
+        // för YouTube-inloggningen är knuten till paketnamn + SHA-1 för den här nyckeln, och en ny
+        // APK kan installeras ovanpå en gammal utan att data försvinner.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
     }
 
     buildTypes {
@@ -63,6 +75,7 @@ dependencies {
     ksp(libs.androidx.room.compiler)
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.play.services.auth)
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 

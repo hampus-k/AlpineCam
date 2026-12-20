@@ -9,6 +9,8 @@ import com.alpinecam.data.SettingsStore
 import com.alpinecam.data.db.AlpineCamDatabase
 import com.alpinecam.data.sslk.SslkRepository
 import com.alpinecam.data.sslk.SslkStore
+import com.alpinecam.data.youtube.YouTubeRepository
+import com.alpinecam.data.youtube.YouTubeStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -26,6 +28,7 @@ class AppContainer(context: Context) {
     val sessions = SessionRepository(database, storage)
     val clips = ClipRepository(database, storage)
     val sslk = SslkRepository(database, SslkStore(appContext))
+    val youtube = YouTubeRepository(appContext, database, storage, YouTubeStore(appContext))
     val volumeKeys = VolumeKeys()
 }
 

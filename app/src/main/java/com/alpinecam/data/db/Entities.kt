@@ -107,6 +107,8 @@ data class ClipEntity(
     val status: ClipStatus = ClipStatus.RECORDING,
     /** YouTube-videons id när klippet är uppladdat. */
     val youtubeId: String? = null,
+    /** Adress till en påbörjad återupptagbar uppladdning till YouTube. */
+    val youtubeUploadUri: String? = null,
     /** Filmens id i SSLK Pass när klippet är publicerat där (SP-05). */
     val sslkVideoId: String? = null,
     /** Klippet har ändrats (ny åkare eller länk) efter publiceringen och filmen behöver uppdateras (SP-08). */

@@ -1,5 +1,8 @@
 package com.alpinecam.ui.settings
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -33,6 +37,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -43,6 +48,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alpinecam.R
 import com.alpinecam.data.VideoResolution
 import com.alpinecam.data.sslk.SslkAccount
+import com.alpinecam.data.youtube.YouTubeSettings
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -55,6 +61,14 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
     val account by vm.sslkAccount.collectAsStateWithLifecycle()
     val busy by vm.busy.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
+    val youtube by vm.youtube.collectAsStateWithLifecycle()
+    val consent by vm.consent.collectAsStateWithLifecycle()
+    val consentLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+        vm.onConsentResult(result.data)
+    }
+    LaunchedEffect(consent) {
+        consent?.let { consentLauncher.launch(IntentSenderRequest.Builder(it.intentSender).build()) }
+    }
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
 
@@ -105,7 +119,34 @@ fun SettingsScreen(vm: SettingsViewModel, onBack: () -> Unit) {
                 Text(stringResource(R.string.settings_hint), style = MaterialTheme.typography.bodyMedium)
             }
             HorizontalDivider(Modifier.padding(vertical = 8.dp))
+            YouTubeSection(youtube, vm)
+            HorizontalDivider(Modifier.padding(vertical = 8.dp))
             SslkSection(account, busy, vm)
+        }
+    }
+}
+
+/** Valfri inloggning för YouTube-synken. */
+@Composable
+private fun YouTubeSection(settings: YouTubeSettings, vm: SettingsViewModel) {
+    Text(stringResource(R.string.youtube_title), style = MaterialTheme.typography.titleMedium)
+    if (settings.connected) {
+        Text(stringResource(R.string.youtube_connected), style = MaterialTheme.typography.bodyLarge)
+    } else {
+        Text(stringResource(R.string.youtube_intro), style = MaterialTheme.typography.bodyMedium)
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(stringResource(R.string.youtube_wifi_only), Modifier.weight(1f))
+        Switch(checked = settings.wifiOnly, onCheckedChange = vm::setYoutubeWifiOnly)
+    }
+    if (settings.connected) {
+        OutlinedButton(onClick = vm::disconnectYoutube, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Text(stringResource(R.string.youtube_disconnect))
+        }
+        Text(stringResource(R.string.youtube_disconnect_hint), style = MaterialTheme.typography.bodySmall)
+    } else {
+        Button(onClick = vm::connectYoutube, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+            Text(stringResource(R.string.youtube_connect))
         }
     }
 }

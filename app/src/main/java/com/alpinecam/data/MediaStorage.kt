@@ -103,6 +103,15 @@ class MediaStorage(private val context: Context) {
         }
     }
 
+    /** Filens storlek i byte, eller -1 om den inte går att läsa. */
+    suspend fun size(uri: Uri): Long = withContext(Dispatchers.IO) {
+        try {
+            resolver.openFileDescriptor(uri, "r")?.use { it.statSize } ?: -1L
+        } catch (e: Exception) {
+            -1L
+        }
+    }
+
     /** Ledigt utrymme i den delade lagringen, i byte. */
     fun freeBytes(): Long = try {
         @Suppress("DEPRECATION")

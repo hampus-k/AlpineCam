@@ -10,6 +10,11 @@ import com.alpinecam.data.VideoResolution
 import com.alpinecam.data.VideoSettings
 import com.alpinecam.data.sslk.RiderSyncResult
 import com.alpinecam.data.sslk.SslkAccount
+import com.alpinecam.data.youtube.YouTubeAuth
+import com.alpinecam.data.youtube.YouTubeAuthResult
+import com.alpinecam.data.youtube.YouTubeSettings
+import android.app.PendingIntent
+import android.content.Intent
 import com.alpinecam.ui.common.sslkErrorMessage
 import com.alpinecam.ui.racers.UiMessage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -20,6 +25,11 @@ import kotlinx.coroutines.launch
 class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     val video: StateFlow<VideoSettings> = container.settings.video
     val sslkAccount: StateFlow<SslkAccount> = container.sslk.account
+    val youtube: StateFlow<YouTubeSettings> = container.youtube.store.settings
+
+    /** Googles dialog som skärmen ska visa för att användaren ska godkänna YouTube-åtkomst. */
+    private val _consent = MutableStateFlow<PendingIntent?>(null)
+    val consent: StateFlow<PendingIntent?> = _consent.asStateFlow()
 
     private val _capabilities = MutableStateFlow<CameraCapabilities?>(null)
     val capabilities: StateFlow<CameraCapabilities?> = _capabilities.asStateFlow()
@@ -48,6 +58,35 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
     fun sslkSync() = sslkCall { container.sslk.syncRiders() }
 
     fun sslkLogout() = container.sslk.logout()
+
+    fun connectYoutube() {
+        viewModelScope.launch {
+            try {
+                when (val r = YouTubeAuth.authorize(container.appContext)) {
+                    is YouTubeAuthResult.Token -> container.youtube.store.setConnected(true)
+                    is YouTubeAuthResult.NeedsConsent -> _consent.value = r.pendingIntent
+                }
+            } catch (e: Exception) {
+                _message.value = UiMessage(R.string.youtube_connect_failed, listOf(e.message ?: e.javaClass.simpleName))
+            }
+        }
+    }
+
+    /** Svaret från Googles dialog. */
+    fun onConsentResult(data: Intent?) {
+        _consent.value = null
+        try {
+            if (YouTubeAuth.fromIntent(container.appContext, data) is YouTubeAuthResult.Token) {
+                container.youtube.store.setConnected(true)
+            }
+        } catch (e: Exception) {
+            _message.value = UiMessage(R.string.youtube_connect_failed, listOf(e.message ?: e.javaClass.simpleName))
+        }
+    }
+
+    fun disconnectYoutube() = container.youtube.store.setConnected(false)
+
+    fun setYoutubeWifiOnly(wifiOnly: Boolean) = container.youtube.store.setWifiOnly(wifiOnly)
 
     private fun sslkCall(block: suspend () -> RiderSyncResult) {
         if (_busy.value) return
