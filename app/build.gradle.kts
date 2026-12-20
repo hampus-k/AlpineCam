@@ -17,7 +17,22 @@ android {
         versionName = "0.2.0"
     }
 
+    // Fast debugnyckel i repot, så att varje CI-bygge signeras likadant och kan installeras
+    // som uppdatering ovanpå det förra. Annars skapar varje CI-körning en ny slumpad nyckel och
+    // telefonen vägrar uppdatera ("paketet verkar vara ogiltigt"). Nyckeln är inte hemlig.
+    signingConfigs {
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("debug")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
