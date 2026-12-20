@@ -4,16 +4,16 @@ Senast uppdaterad 2026-12-18. Levande version: https://claude.ai/artifact/CBQfew
 
 ## Syfte och omfattning
 
-AlpineCam är en Android-app där en tränare filmar åkare på alpin träning och varje klipp automatiskt märks med åkare och träningspass. Appen är fristående: allt lagras på telefonen och ingen molntjänst eller inloggning behövs.
+AlpineCam är en Android-app där en tränare filmar åkare på alpin träning och varje klipp automatiskt märks med åkare och träningspass. Appen fungerar fullt ut utan nätverk och utan inloggning, och allt lagras på telefonen. Molnfunktioner, som synk till YouTube, är valfria och slås på av användaren.
 
 Första versionen (MVP) omfattar:
 
 - Åkarregister med grupper
 - Träningspass, planerade i förväg eller startade direkt i backen
 - Inspelning av video och stillbild där varje fil kopplas till åkare och pass
-- En klipplista per pass med enkel uppspelning
+- En klipplista per pass, där ett klipp öppnas i telefonens egen videospelare
 
-Utanför MVP: jog/shuttle-uppspelning, export till Google Drive och delning mellan telefoner (se Senare versioner).
+Utanför MVP: uppspelning i appen (även jog/shuttle), tidtagning, YouTube-synk och delning mellan telefoner (se Senare versioner).
 
 ## Användare och användningsmiljö
 
@@ -35,7 +35,7 @@ Datamodellen har fem tabeller i en lokal databas, och databasen är den enda san
 | Grupp | Namn (t.ex. U14), klubb, färg för snabb igenkänning | Har många åkare |
 | Pass | Datum, plats, disciplin (SL, GS, SG, fri åkning, övrigt), anteckning, status (planerat, pågår, avslutat) | Har många deltagare och klipp |
 | Deltagare | Startordning i passet | Kopplar en åkare till ett pass |
-| Klipp | Typ (video/foto), starttid, längd, filens URI, åknummer, anteckning, status (spelar in, klar, saknas) | Hör till ett pass och högst en åkare |
+| Klipp | Typ (video/foto), starttid, längd, filens URI, åknummer, anteckning, status (spelar in, klar, saknas), YouTube-id och länk (version 3) | Hör till ett pass och högst en åkare |
 
 Ett klipp utan åkare är tillåtet (“okänd åkare”) och kan taggas om i efterhand. Åknumret räknas upp per åkare och pass: Annas tredje åk i passet blir åk 3.
 
@@ -80,7 +80,7 @@ Kameran är alltid igång under passet, och tränaren byter åkare direkt i kame
 | ID | Krav | Prio |
 | --- | --- | --- |
 | IN-01 | Kameravy med åkarväljare: en horisontell rad med deltagarnas namn som går att svepa i, den valda markerad. | Ska |
-| IN-02 | Spela in video med start/stopp på skärmen och med volymknapparna. | Ska |
+| IN-02 | Spela in video utan ljud, med start/stopp på skärmen och med volymknapparna. | Ska |
 | IN-03 | Ta stillbild med en egen knapp, även under pågående videoinspelning om telefonen klarar det. | Ska |
 | IN-04 | Efter stopp väljs nästa åkare i startordningen automatiskt. | Ska |
 | IN-05 | Val “Okänd åkare” för klipp där tränaren inte hann välja. | Ska |
@@ -90,7 +90,7 @@ Kameran är alltid igång under passet, och tränaren byter åkare direkt i kame
 | IN-09 | Välja upplösning och bildfrekvens i inställningar, bland de lägen telefonen stöder. Standard är 1080p i 60 bilder/s. | Ska |
 | IN-10 | Zoom med nypgest och fasta zoomsteg (1x, 2x, 5x om telefonen har teleobjektiv). | Bör |
 | IN-11 | Klipplista per pass, grupperad per åkare, med miniatyrbild och åknummer. | Ska |
-| IN-12 | Enkel uppspelning av ett klipp med play/paus och tidslinje. | Ska |
+| IN-12 | Öppna ett klipp i telefonens egen videospelare. Appen har ingen egen uppspelning i MVP. | Ska |
 | IN-13 | Radera klipp, ett i taget eller flera markerade. | Ska |
 
 ## Lagring och metadata
@@ -109,7 +109,7 @@ Målvärdena nedan är förslag och ska stämmas av mot verkliga mätningar på 
 
 | ID | Krav | Mål |
 | --- | --- | --- |
-| NF-01 | Fungerar helt utan nätverk | Inga nätverksbehörigheter i MVP |
+| NF-01 | Fungerar helt utan nätverk | Inga nätverks- eller mikrofonbehörigheter i MVP |
 | NF-02 | Tid från tryck på start till att inspelningen faktiskt går | Under 300 ms |
 | NF-03 | Tid från öppnat pass till färdig kameravy | Under 1,5 s |
 | NF-04 | Inga förlorade klipp vid krasch, låg batterinivå eller inkommande samtal | Inspelningen stoppas och sparas |
@@ -117,11 +117,11 @@ Målvärdena nedan är förslag och ska stämmas av mot verkliga mätningar på 
 | NF-06 | Tryckytor i kameravyn | Minst 56 dp |
 | NF-07 | Gränssnittsspråk | Svenska, med texter i resursfiler så att engelska kan läggas till |
 | NF-08 | Android-version | Android 10 (API 29) och senare |
-| NF-09 | Personuppgifter | Namn och video stannar på telefonen; inget skickas någonstans |
+| NF-09 | Personuppgifter | Namn och video stannar på telefonen; inget skickas någonstans utan att användaren själv startar en synk. Samtycke från vårdnadshavare krävs inte. |
 
 ## Teknikval
 
-Appen byggs som en enda modul i Kotlin med Androids egna bibliotek, och inga tredjepartstjänster.
+Appen byggs som en enda modul i Kotlin med Androids egna bibliotek, och inga tredjepartstjänster. Testtelefon är Samsung Galaxy S22.
 
 | Område | Val | Varför |
 | --- | --- | --- |
@@ -131,26 +131,37 @@ Appen byggs som en enda modul i Kotlin med Androids egna bibliotek, och inga tre
 | Filer | MediaStore | Delad mediemapp utan extra lagringsbehörigheter från Android 10 |
 | Arkitektur | En aktivitet, Navigation Compose, ViewModel + repository | Enkelt att testa; kameran hålls i en egen klass med tydligt livscykelägande |
 | Beroenden | Manuell injicering via en `AppContainer` | Räcker för en modul; Hilt kan läggas till senare |
-| Uppspelning | Media3 ExoPlayer | Grund för jog/shuttle i nästa version |
+| Uppspelning | Media3 ExoPlayer | Läggs till i version 2, som grund för jog/shuttle |
 | Bygge | Gradle version catalog, GitHub Actions som bygger och kör enhetstester vid varje push | Samma bygge lokalt och i CI |
 
 Volymknapparna fångas i aktiviteten och skickas som händelser till kameravyn, bara när den är öppen.
 
 ## Senare versioner
 
-Nästa steg efter MVP är analysuppspelningen, sedan export.
+Nästa steg efter MVP är analysuppspelningen, sedan YouTube-synken.
 
 | Version | Innehåll |
 | --- | --- |
-| 2 | Uppspelning med jog-hjul (stega bild för bild), shuttle-reglage (variabel hastighet framåt och bakåt), slow motion och loop av ett markerat avsnitt |
-| 3 | Export: dela klipp via Androids delningsmeny, och export av ett helt pass till Google Drive med mappar per åkare |
-| Senare | Jämförelse av två åk sida vid sida, ritverktyg i bilden, flera tränare som delar åkarregister |
+| 2 | Uppspelning med jog-hjul (stega bild för bild), shuttle-reglage (variabel hastighet framåt och bakåt), slow motion och loop av ett markerat avsnitt. MVP spelar in i 60 bilder/s; om 120 bilder/s behövs för slow motion avgörs här, liksom om klippen måste kodas om med tätare nyckelbilder för snabb stegning bakåt |
+| 3 | Valfri synk till YouTube (se nedan) |
+| Senare | Jämförelse av två åk sida vid sida, ritverktyg i bilden, flera tränare som delar åkarregister, koppling till tidtagning (start/mål), t.ex. från AlpinTiming |
+
+### YouTube-synk (version 3)
+
+Tränaren kan välja att ladda upp passets klipp till sitt eget YouTube-konto som olistade videor, och appen sparar delningslänken på klippet. Utan inloggning fungerar appen precis som annars.
+
+1. Tränaren loggar in med sitt vanliga Google-konto i inställningarna (OAuth, behörigheten `youtube.upload`).
+2. Efter passet trycker tränaren på “Synka till YouTube” i passet.
+3. Klippen laddas upp i bakgrunden med WorkManager och resumable upload, som standard bara på wifi. En avbruten uppladdning fortsätter där den slutade.
+4. Varje video laddas upp som olistad. Titel och beskrivning fylls i från åkare, pass och åknummer, t.ex. “Svensson Anna – SL 2026-12-18 – åk 3”.
+5. Videons id och länk sparas på klippet i databasen. Klipplistan visar vilka klipp som är uppladdade, och länken kan kopieras eller delas.
+
+Villkor från Google:
+
+- Kvoten är 100 uppladdningar per dag, och normalt behov är ungefär 10 ([videos.insert](https://developers.google.com/youtube/v3/docs/videos/insert)).
+- Videor från ett ogranskat API-projekt begränsas inte till privat läge, så olistad uppladdning kräver ingen granskning ([videos.insert](https://developers.google.com/youtube/v3/docs/videos/insert), [kvot- och efterlevnadsgranskning](https://developers.google.com/youtube/data/guides/quota_and_compliance_audits)).
+- Användarna behöver bara ett vanligt Google-konto. Utvecklaren skapar en gång ett Google Cloud-projekt med ett OAuth-klient-id för appen. Så länge OAuth-inloggningen är i testläge måste varje konto som ska logga in läggas till som testanvändare.
 
 ## Öppna frågor
 
-- [ ] Vilken telefon testas appen på i första hand? Den avgör vilka upplösningar, bildfrekvenser och zoomsteg som går att använda.
-- [ ] Ska ljud spelas in? Vind och lift ger mest brus, men tränarens kommentarer kan vara värdefulla.
-- [ ] Behövs samtycke från vårdnadshavare för att filma och lagra namn på minderåriga åkare, enligt klubbens regler?
-- [ ] Räcker 1080p i 60 bilder/s som standard, eller behövs 120 bilder/s för slow motion i version 2?
-- [ ] Jog/shuttle i version 2 kräver snabb stegning bakåt. Går det att spela in med tätare nyckelbilder i CameraX, eller måste klippen kodas om för analys?
-- [ ] Ska tidtagning (start/mål) kopplas till klippen längre fram, t.ex. från AlpinTiming?
+Inga öppna frågor just nu.
