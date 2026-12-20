@@ -5,6 +5,8 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [
@@ -15,7 +17,7 @@ import androidx.room.TypeConverters
         ParticipantEntity::class,
         ClipEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -26,6 +28,21 @@ abstract class AlpineCamDatabase : RoomDatabase() {
 
     companion object {
         fun build(context: Context): AlpineCamDatabase =
-            Room.databaseBuilder(context, AlpineCamDatabase::class.java, "alpinecam.db").build()
+            Room.databaseBuilder(context, AlpineCamDatabase::class.java, "alpinecam.db")
+                .addMigrations(MIGRATION_1_2)
+                .build()
+
+        /** Version 2: koppling till SSLK Pass och YouTube-länk på klipp. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `racers` ADD COLUMN `sslkId` TEXT")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_racers_sslkId` ON `racers` (`sslkId`)")
+                db.execSQL("ALTER TABLE `sessions` ADD COLUMN `sslkSessionId` TEXT")
+                db.execSQL("ALTER TABLE `sessions` ADD COLUMN `sslkSessionTitle` TEXT")
+                db.execSQL("ALTER TABLE `clips` ADD COLUMN `youtubeId` TEXT")
+                db.execSQL("ALTER TABLE `clips` ADD COLUMN `sslkVideoId` TEXT")
+                db.execSQL("ALTER TABLE `clips` ADD COLUMN `sslkNeedsUpdate` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
     }
 }

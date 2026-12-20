@@ -72,7 +72,8 @@ class ClipRepository(
     suspend fun retag(clipId: Long, racerId: Long?) {
         val clip = dao.get(clipId) ?: return
         if (clip.racerId == racerId) return
-        dao.update(clip.copy(racerId = racerId))
+        // En publicerad film följer med till den nya åkaren vid nästa publicering (SP-08).
+        dao.update(clip.copy(racerId = racerId, sslkNeedsUpdate = clip.sslkVideoId != null))
         renumberSession(clip.sessionId)
     }
 
@@ -91,7 +92,14 @@ class ClipRepository(
             if (run == clip.runNumber && newName == clip.fileName) continue
             val renamed = clip.uri == null || clip.status == ClipStatus.MISSING ||
                 storage.rename(Uri.parse(clip.uri), newName)
-            dao.update(clip.copy(runNumber = run, fileName = if (renamed) newName else clip.fileName))
+            dao.update(
+                clip.copy(
+                    runNumber = run,
+                    fileName = if (renamed) newName else clip.fileName,
+                    // Åknumret står i filmens rubrik i SSLK Pass.
+                    sslkNeedsUpdate = clip.sslkNeedsUpdate || (run != clip.runNumber && clip.sslkVideoId != null),
+                )
+            )
         }
     }
 

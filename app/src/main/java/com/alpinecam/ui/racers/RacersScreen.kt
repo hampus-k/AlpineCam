@@ -36,6 +36,7 @@ import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -68,6 +69,9 @@ import com.alpinecam.R
 import com.alpinecam.data.RacerRepository
 import com.alpinecam.data.db.GroupEntity
 import com.alpinecam.data.db.RacerEntity
+import com.alpinecam.data.db.fromSslk
+import com.alpinecam.data.db.fullName
+import com.alpinecam.data.sslk.SslkRepository
 import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -110,6 +114,16 @@ fun RacersScreen(vm: RacersViewModel, onBack: () -> Unit) {
                         Icon(Icons.Default.MoreVert, stringResource(R.string.more))
                     }
                     DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        if (state.sslkLoggedIn) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.sslk_sync_riders)) },
+                                enabled = !state.sslkBusy,
+                                onClick = {
+                                    menuOpen = false
+                                    vm.syncSslk()
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.import_csv)) },
                             onClick = {
@@ -142,6 +156,7 @@ fun RacersScreen(vm: RacersViewModel, onBack: () -> Unit) {
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            if (state.sslkBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
             TabRow(selectedTabIndex = tab) {
                 Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text(stringResource(R.string.tab_racers)) })
                 Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text(stringResource(R.string.tab_groups)) })
@@ -241,7 +256,8 @@ private fun RacerList(state: RacersUiState, vm: RacersViewModel, onEdit: (RacerR
                             fontWeight = FontWeight.Bold,
                         )
                         val details = listOfNotNull(
-                            row.racer.club.ifBlank { null },
+                            if (row.racer.fromSslk) stringResource(R.string.sslk_badge) else null,
+                            row.racer.club.ifBlank { null }?.takeUnless { row.racer.fromSslk && it == SslkRepository.CLUB },
                             row.racer.birthYear?.toString(),
                             if (row.racer.archived) stringResource(R.string.archived) else null,
                         )
@@ -311,12 +327,21 @@ private fun RacerDialog(
     var year by rememberSaveable { mutableStateOf(racer?.birthYear?.toString().orEmpty()) }
     var selectedGroups by remember { mutableStateOf(initial?.groups.orEmpty().map { it.id }.toSet()) }
     val valid = first.isNotBlank() || last.isNotBlank()
+    // SSLK-åkare ändras bara i SSLK Pass (SP-03).
+    val readOnly = racer?.fromSslk == true
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(if (racer == null) R.string.add_racer else R.string.edit_racer)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (readOnly) {
+                    Text(stringResource(R.string.sslk_racer_readonly), style = MaterialTheme.typography.bodyMedium)
+                    Text(racer!!.fullName, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text(initial!!.groups.joinToString(", ") { it.name })
+                    if (racer.archived) Text(stringResource(R.string.archived))
+                    return@Column
+                }
                 OutlinedTextField(first, { first = it }, label = { Text(stringResource(R.string.first_name)) }, singleLine = true)
                 OutlinedTextField(last, { last = it }, label = { Text(stringResource(R.string.last_name)) }, singleLine = true)
                 OutlinedTextField(club, { club = it }, label = { Text(stringResource(R.string.club)) }, singleLine = true)
@@ -350,7 +375,9 @@ private fun RacerDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            if (readOnly) {
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) }
+            } else TextButton(
                 enabled = valid,
                 onClick = {
                     val base = racer ?: RacerEntity(firstName = "", lastName = "", club = "")
@@ -366,7 +393,9 @@ private fun RacerDialog(
                 },
             ) { Text(stringResource(R.string.save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) } },
+        dismissButton = {
+            if (!readOnly) TextButton(onClick = onDismiss) { Text(stringResource(R.string.cancel)) }
+        },
     )
 }
 

@@ -7,6 +7,8 @@ import com.alpinecam.data.RacerRepository
 import com.alpinecam.data.SessionRepository
 import com.alpinecam.data.SettingsStore
 import com.alpinecam.data.db.AlpineCamDatabase
+import com.alpinecam.data.sslk.SslkRepository
+import com.alpinecam.data.sslk.SslkStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -23,6 +25,7 @@ class AppContainer(context: Context) {
     val racers = RacerRepository(database)
     val sessions = SessionRepository(database, storage)
     val clips = ClipRepository(database, storage)
+    val sslk = SslkRepository(database, SslkStore(appContext))
     val volumeKeys = VolumeKeys()
 }
 
