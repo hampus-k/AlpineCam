@@ -1,6 +1,6 @@
 # AlpineCam – kravspecifikation
 
-Senast uppdaterad 2026-12-18. Levande version: https://claude.ai/artifact/CBQfewg5Mh8BoYrUYPmosx
+Senast uppdaterad 2026-12-20. Levande version: https://claude.ai/artifact/CBQfewg5Mh8BoYrUYPmosx
 
 ## Syfte och omfattning
 
@@ -31,11 +31,11 @@ Datamodellen har fem tabeller i en lokal databas, och databasen är den enda san
 
 | Tabell | Innehåll | Kopplingar |
 | --- | --- | --- |
-| Åkare | Förnamn, efternamn, klubb, födelseår (valfritt), aktiv/arkiverad | Tillhör en eller flera grupper |
+| Åkare | Förnamn, efternamn, klubb, födelseår (valfritt), aktiv/arkiverad, SSLK-id om åkaren kommer från SSLK Pass (version 3) | Tillhör en eller flera grupper |
 | Grupp | Namn (t.ex. U14), klubb, färg för snabb igenkänning | Har många åkare |
 | Pass | Datum, plats, disciplin (SL, GS, SG, fri åkning, övrigt), anteckning, status (planerat, pågår, avslutat) | Har många deltagare och klipp |
 | Deltagare | Startordning i passet | Kopplar en åkare till ett pass |
-| Klipp | Typ (video/foto), starttid, längd, filens URI, åknummer, anteckning, status (spelar in, klar, saknas), YouTube-id och länk (version 3) | Hör till ett pass och högst en åkare |
+| Klipp | Typ (video/foto), starttid, längd, filens URI, åknummer, anteckning, status (spelar in, klar, saknas), YouTube-id och länk samt SSLK-film-id (version 3) | Hör till ett pass och högst en åkare |
 
 Ett klipp utan åkare är tillåtet (“okänd åkare”) och kan taggas om i efterhand. Åknumret räknas upp per åkare och pass: Annas tredje åk i passet blir åk 3.
 
@@ -138,12 +138,12 @@ Volymknapparna fångas i aktiviteten och skickas som händelser till kameravyn, 
 
 ## Senare versioner
 
-Nästa steg efter MVP är analysuppspelningen, sedan YouTube-synken.
+Nästa steg efter MVP är analysuppspelningen, sedan YouTube-synken och kopplingen till SSLK Pass.
 
 | Version | Innehåll |
 | --- | --- |
 | 2 | Uppspelning med jog-hjul (stega bild för bild), shuttle-reglage (variabel hastighet framåt och bakåt), slow motion och loop av ett markerat avsnitt. MVP spelar in i 60 bilder/s; om 120 bilder/s behövs för slow motion avgörs här, liksom om klippen måste kodas om med tätare nyckelbilder för snabb stegning bakåt |
-| 3 | Valfri synk till YouTube (se nedan) |
+| 3 | Valfri synk till YouTube och publicering i SSLK Pass (se nedan) |
 | Senare | Jämförelse av två åk sida vid sida, ritverktyg i bilden, flera tränare som delar åkarregister, koppling till tidtagning (start/mål), t.ex. från AlpinTiming |
 
 ### YouTube-synk (version 3)
@@ -161,6 +161,27 @@ Villkor från Google:
 - Kvoten är 100 uppladdningar per dag, och normalt behov är ungefär 10 ([videos.insert](https://developers.google.com/youtube/v3/docs/videos/insert)).
 - Videor från ett ogranskat API-projekt begränsas inte till privat läge, så olistad uppladdning kräver ingen granskning ([videos.insert](https://developers.google.com/youtube/v3/docs/videos/insert), [kvot- och efterlevnadsgranskning](https://developers.google.com/youtube/data/guides/quota_and_compliance_audits)).
 - Användarna behöver bara ett vanligt Google-konto. Utvecklaren skapar en gång ett Google Cloud-projekt med ett OAuth-klient-id för appen. Så länge OAuth-inloggningen är i testläge måste varje konto som ska logga in läggas till som testanvändare.
+
+### Koppling till SSLK Pass (version 3)
+
+Tränaren kan publicera passets YouTube-länkar i SSLK Pass, så att åkarna ser sina filmer där under "Mina filmer". Kopplingen är valfri: utan SSLK-inloggning fungerar appen som i MVP, med åkare som läggs upp i telefonen.
+
+[SSLK Pass](https://github.com/hampus-k/sslk-training-planner) har redan åkare, pass och filmer som olistade YouTube-länkar. Kopplingen använder dess befintliga API och kräver ingen ändring i SSLK Pass.
+
+| ID | Krav | Prio |
+| --- | --- | --- |
+| SP-01 | Logga in med sitt SSLK Pass-konto (tränare eller admin) i inställningarna via `POST /api/auth/login`. Appen sparar inloggningscookien, som gäller i 30 dagar, men aldrig lösenordet. När cookien gått ut ber appen om ny inloggning. | Ska |
+| SP-02 | Hämta åkarna i tränarens grupper (`GET /api/riders`) och spara en lokal kopia med SSLK-id och grupp. Listan synkas när telefonen har nät, och inspelningen fungerar utan täckning. | Ska |
+| SP-03 | SSLK-åkare ändras bara i SSLK Pass och är skrivskyddade i appen. Lokala åkare finns kvar bredvid och märks tydligt. En åkare som tagits bort i SSLK Pass arkiveras i appen, så att gamla klipp behåller namnet. | Ska |
+| SP-04 | Koppla ett AlpineCam-pass till ett publicerat SSLK-pass samma dag (`GET /api/sessions`). | Bör |
+| SP-05 | Knappen "Publicera i SSLK Pass" i passet skapar en film (`POST /api/videos`) för varje YouTube-uppladdat klipp på en SSLK-åkare: länk, datum, rubrik, SSLK-pass och åkaren. Filmens id sparas på klippet så att den inte publiceras två gånger. | Ska |
+| SP-06 | Klipp på lokala eller okända åkare publiceras inte. De får bara sin YouTube-länk i appen. | Ska |
+| SP-07 | Publiceringen köas och körs när det finns nät, på samma sätt som YouTube-synken. | Ska |
+| SP-08 | Taggas ett publicerat klipp om, uppdateras filmen i SSLK Pass (`PUT /api/videos/{id}`). | Bör |
+
+I SSLK Pass har en åkare exakt en grupp (U8–U16), medan en åkare i AlpineCam kan vara med i flera. En SSLK-åkare får sin SSLK-grupp i appen.
+
+Senare kan SSLK Pass få en personlig API-nyckel för AlpineCam i stället för cookien. Den gäller längre och kan dras tillbaka, men kräver en ändring i SSLK Pass.
 
 ## Öppna frågor
 
