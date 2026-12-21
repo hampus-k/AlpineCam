@@ -11,17 +11,22 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -53,6 +58,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -137,24 +144,123 @@ private fun CameraContent(vm: CameraViewModel, volumeKeys: VolumeKeys, onBack: (
         )
         if (state.photoFlash) Box(Modifier.fillMaxSize().background(Color.White.copy(alpha = 0.5f)))
 
-        Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-            TopBar(state, onBack)
-            if (state.lowStorage) {
-                Banner(stringResource(R.string.low_storage_warning), Amber, Color.Black)
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            if (maxWidth > maxHeight) {
+                LandscapeOverlay(state, zoom.max, zoom.ratio, vm, onBack)
+            } else {
+                PortraitOverlay(state, zoom.max, zoom.ratio, vm, onBack)
             }
-            if (state.cameraError) {
-                Banner(stringResource(R.string.camera_error), RecordRed, Color.White)
-            }
-            if (state.saveFailed) {
-                Banner(stringResource(R.string.save_failed), RecordRed, Color.White, onClick = vm::clearSaveFailed)
-            }
-            Box(Modifier.weight(1f).fillMaxWidth())
-            state.undo?.let { undo ->
-                UndoBar(undo, onUndo = vm::undoLast, onDismiss = vm::dismissUndo)
-            }
-            RacerSelector(state, onSelect = vm::selectRacer)
-            Controls(state, zoom.max, zoom.ratio, vm)
         }
+    }
+}
+
+@Composable
+private fun PortraitOverlay(state: CameraUiState, maxZoom: Float, zoomRatio: Float, vm: CameraViewModel, onBack: () -> Unit) {
+    Column(Modifier.fillMaxSize()) {
+        TopBar(state, onBack)
+        Banners(state, vm)
+        Box(Modifier.weight(1f).fillMaxWidth())
+        state.undo?.let { undo ->
+            UndoBar(undo, onUndo = vm::undoLast, onDismiss = vm::dismissUndo)
+        }
+        RacerSelector(state, onSelect = vm::selectRacer)
+        Controls(state, maxZoom, zoomRatio, vm)
+    }
+}
+
+/**
+ * Liggande läge (det vanliga vid filmning i backen): åkarlistan i en smal kolumn till vänster,
+ * kontrollerna i en smal kolumn till höger och en kompakt statusrad uppe till vänster, så att
+ * bilden får så mycket plats som möjligt. Kolumnerna hamnar till stor del i de svarta kanterna
+ * som 16:9-bilden lämnar på en avlång telefon.
+ */
+@Composable
+private fun LandscapeOverlay(state: CameraUiState, maxZoom: Float, zoomRatio: Float, vm: CameraViewModel, onBack: () -> Unit) {
+    Row(Modifier.fillMaxSize()) {
+        RacerColumn(state, onSelect = vm::selectRacer, modifier = Modifier.width(128.dp).fillMaxHeight())
+        Box(Modifier.weight(1f).fillMaxHeight()) {
+            Column(Modifier.fillMaxWidth().align(Alignment.TopStart)) {
+                CompactTopBar(state, onBack)
+                Banners(state, vm)
+            }
+            state.undo?.let { undo ->
+                UndoBar(
+                    undo,
+                    onUndo = vm::undoLast,
+                    onDismiss = vm::dismissUndo,
+                    modifier = Modifier.align(Alignment.BottomCenter).widthIn(max = 460.dp),
+                )
+            }
+        }
+        SideControls(state, maxZoom, zoomRatio, vm, modifier = Modifier.width(104.dp).fillMaxHeight())
+    }
+}
+
+@Composable
+private fun Banners(state: CameraUiState, vm: CameraViewModel) {
+    if (state.lowStorage) {
+        Banner(stringResource(R.string.low_storage_warning), Amber, Color.Black)
+    }
+    if (state.cameraError) {
+        Banner(stringResource(R.string.camera_error), RecordRed, Color.White)
+    }
+    if (state.saveFailed) {
+        Banner(stringResource(R.string.save_failed), RecordRed, Color.White, onClick = vm::clearSaveFailed)
+    }
+}
+
+/** En rad med vald åkare, inspelningstid och status, bara så bred som innehållet. */
+@Composable
+private fun CompactTopBar(state: CameraUiState, onBack: () -> Unit) {
+    val racer = state.selectedRacer
+    val group = racer?.let { state.groupsByRacer[it.id]?.firstOrNull() }
+    Row(
+        Modifier
+            .padding(start = 4.dp, top = 4.dp, end = 4.dp)
+            .clip(RoundedCornerShape(28.dp))
+            .background(Color.Black.copy(alpha = 0.5f))
+            .padding(end = 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        IconButton(onClick = onBack, enabled = !state.isRecording, modifier = Modifier.size(TouchTarget)) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                stringResource(R.string.back),
+                tint = if (state.isRecording) Color.White.copy(alpha = 0.4f) else Color.White,
+            )
+        }
+        if (group != null) Box(Modifier.size(12.dp).clip(CircleShape).background(Color(group.color)))
+        Text(
+            racer?.fullName ?: stringResource(R.string.unknown_racer),
+            color = Color.White,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Black,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(start = 6.dp).widthIn(max = 220.dp),
+        )
+        if (state.isRecording) {
+            Box(Modifier.padding(start = 12.dp).size(12.dp).clip(CircleShape).background(RecordRed))
+            Text(
+                formatDuration(state.recordingMs),
+                color = Color.White,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(start = 4.dp),
+            )
+        }
+        Text(
+            buildString {
+                append(if (state.freeBytes >= 0) formatGb(state.freeBytes) else "–")
+                append(" · ")
+                append(state.batteryPercent?.let { "$it %" } ?: "–")
+                if (state.frameRate > 0) append(" · ${state.frameRate} fps")
+            },
+            color = if (state.lowStorage || (state.batteryPercent ?: 100) <= 15) Amber else Color.White.copy(alpha = 0.85f),
+            fontSize = 13.sp,
+            maxLines = 1,
+            modifier = Modifier.padding(start = 12.dp),
+        )
     }
 }
 
@@ -240,9 +346,9 @@ private fun Banner(text: String, background: Color, textColor: Color, onClick: (
 }
 
 @Composable
-private fun UndoBar(undo: UndoInfo, onUndo: () -> Unit, onDismiss: () -> Unit) {
+private fun UndoBar(undo: UndoInfo, onUndo: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(12.dp))
@@ -280,8 +386,9 @@ private fun RacerSelector(state: CameraUiState, onSelect: (Long?) -> Unit) {
                 label = stringResource(R.string.unknown_short),
                 color = null,
                 selected = state.selectedRacerId == null,
-                enabled = !state.isRecording,
+                enabled = !state.busy,
                 onClick = { onSelect(null) },
+                recording = state.isRecording,
             )
         }
         itemsIndexed(state.participants, key = { _, p -> p.racer.id }) { _, p ->
@@ -289,23 +396,137 @@ private fun RacerSelector(state: CameraUiState, onSelect: (Long?) -> Unit) {
                 label = "${p.racer.firstName} ${p.racer.lastName.take(1)}".trim(),
                 color = state.groupsByRacer[p.racer.id]?.firstOrNull()?.color?.let { Color(it) },
                 selected = state.selectedRacerId == p.racer.id,
-                enabled = !state.isRecording,
+                enabled = !state.busy,
                 onClick = { onSelect(p.racer.id) },
+                recording = state.isRecording,
+            )
+        }
+    }
+}
+
+/** Åkarväljaren som en lodrät lista, för liggande läge. */
+@Composable
+private fun RacerColumn(state: CameraUiState, onSelect: (Long?) -> Unit, modifier: Modifier = Modifier) {
+    val listState = rememberLazyListState()
+    val selectedIndex = if (state.selectedRacerId == null) 0 else
+        state.participants.indexOfFirst { it.racer.id == state.selectedRacerId } + 1
+    LaunchedEffect(selectedIndex) {
+        if (selectedIndex >= 0) listState.animateScrollToItem(maxOf(selectedIndex - 1, 0))
+    }
+    LazyColumn(
+        state = listState,
+        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier.background(Color.Black.copy(alpha = 0.4f)),
+    ) {
+        item(key = "unknown") {
+            RacerChip(
+                label = stringResource(R.string.unknown_short),
+                color = null,
+                selected = state.selectedRacerId == null,
+                enabled = !state.busy,
+                onClick = { onSelect(null) },
+                modifier = Modifier.fillMaxWidth(),
+                recording = state.isRecording,
+                fontSize = 17.sp,
+            )
+        }
+        items(state.participants, key = { p -> p.racer.id }) { p ->
+            RacerChip(
+                label = "${p.racer.firstName} ${p.racer.lastName.take(1)}".trim(),
+                color = state.groupsByRacer[p.racer.id]?.firstOrNull()?.color?.let { Color(it) },
+                selected = state.selectedRacerId == p.racer.id,
+                enabled = !state.busy,
+                onClick = { onSelect(p.racer.id) },
+                modifier = Modifier.fillMaxWidth(),
+                recording = state.isRecording,
+                fontSize = 17.sp,
+            )
+        }
+    }
+}
+
+/** Kontrollerna som en lodrät kolumn, för liggande läge. */
+@Composable
+private fun SideControls(state: CameraUiState, maxZoom: Float, zoomRatio: Float, vm: CameraViewModel, modifier: Modifier = Modifier) {
+    Column(
+        modifier
+            .background(Color.Black.copy(alpha = 0.4f))
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.SpaceEvenly,
+    ) {
+        if (state.photoSupported) {
+            PhotoButton(enabled = state.cameraReady, onClick = vm::takePhoto, size = TouchTarget)
+        }
+        RecordButton(state.isRecording, enabled = state.cameraReady && !state.busy, onClick = vm::toggleRecording, size = 80.dp)
+        ZoomSteps(maxZoom, zoomRatio, vm::setZoom)
+    }
+}
+
+@Composable
+private fun ZoomSteps(maxZoom: Float, zoomRatio: Float, onZoom: (Float) -> Unit) {
+    // Fasta zoomsteg (IN-10). 5x visas bara om kameran klarar det.
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        listOf(1f, 2f, 5f).filter { it <= maxZoom + 0.01f }.forEach { step ->
+            val active = kotlin.math.abs(zoomRatio - step) < 0.05f
+            Text(
+                if (step == 1f) "1x" else "${step.toInt()}x",
+                color = if (active) Amber else Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 18.sp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onZoom(step) }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
             )
         }
     }
 }
 
 @Composable
-private fun RacerChip(label: String, color: Color?, selected: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun PhotoButton(enabled: Boolean, onClick: () -> Unit, size: Dp = 64.dp) {
+    IconButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(Color.White.copy(alpha = 0.2f)),
+    ) {
+        Icon(
+            Icons.Default.CameraAlt,
+            stringResource(R.string.take_photo),
+            tint = Color.White,
+            modifier = Modifier.size(size / 2),
+        )
+    }
+}
+
+@Composable
+private fun RacerChip(
+    label: String,
+    color: Color?,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    recording: Boolean = false,
+    fontSize: TextUnit = 20.sp,
+) {
     val shape = RoundedCornerShape(28.dp)
+    val borderColor = when {
+        selected && recording -> RecordRed
+        selected -> Amber
+        else -> Color.White.copy(alpha = 0.6f)
+    }
     Row(
-        Modifier
+        modifier
             .heightIn(min = TouchTarget)
             .widthIn(min = 72.dp)
             .clip(shape)
             .background(if (selected) Color.White else Color.Black.copy(alpha = 0.6f))
-            .border(2.dp, if (selected) Amber else Color.White.copy(alpha = 0.6f), shape)
+            .border(if (selected && recording) 3.dp else 2.dp, borderColor, shape)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -315,8 +536,10 @@ private fun RacerChip(label: String, color: Color?, selected: Boolean, enabled: 
         Text(
             label,
             color = if (selected) Color.Black else Color.White,
-            fontSize = 20.sp,
+            fontSize = fontSize,
             fontWeight = if (selected) FontWeight.Black else FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = if (color != null) 8.dp else 0.dp),
         )
     }
@@ -331,51 +554,22 @@ private fun Controls(state: CameraUiState, maxZoom: Float, zoomRatio: Float, vm:
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Fasta zoomsteg (IN-10). 5x visas bara om kameran klarar det.
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            listOf(1f, 2f, 5f).filter { it <= maxZoom + 0.01f }.forEach { step ->
-                val active = kotlin.math.abs(zoomRatio - step) < 0.05f
-                Text(
-                    if (step == 1f) "1x" else "${step.toInt()}x",
-                    color = if (active) Amber else Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .clickable { vm.setZoom(step) }
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                )
-            }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            ZoomSteps(maxZoom, zoomRatio, vm::setZoom)
         }
         RecordButton(state.isRecording, enabled = state.cameraReady && !state.busy, onClick = vm::toggleRecording)
         Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
-            if (state.photoSupported) {
-                IconButton(
-                    onClick = vm::takePhoto,
-                    enabled = state.cameraReady,
-                    modifier = Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.2f)),
-                ) {
-                    Icon(
-                        Icons.Default.CameraAlt,
-                        stringResource(R.string.take_photo),
-                        tint = Color.White,
-                        modifier = Modifier.size(32.dp),
-                    )
-                }
-            }
+            if (state.photoSupported) PhotoButton(enabled = state.cameraReady, onClick = vm::takePhoto)
         }
     }
 }
 
 @Composable
-private fun RecordButton(recording: Boolean, enabled: Boolean, onClick: () -> Unit) {
+private fun RecordButton(recording: Boolean, enabled: Boolean, onClick: () -> Unit, size: Dp = 88.dp) {
     val label = stringResource(if (recording) R.string.stop_recording else R.string.start_recording)
     Box(
         Modifier
-            .size(88.dp)
+            .size(size)
             .clip(CircleShape)
             .border(5.dp, Color.White, CircleShape)
             .clickable(enabled = enabled || recording, onClickLabel = label, onClick = onClick),
@@ -383,7 +577,7 @@ private fun RecordButton(recording: Boolean, enabled: Boolean, onClick: () -> Un
     ) {
         Box(
             Modifier
-                .size(if (recording) 36.dp else 68.dp)
+                .size(if (recording) size * 0.41f else size * 0.77f)
                 .clip(if (recording) RoundedCornerShape(6.dp) else CircleShape)
                 .background(if (enabled || recording) RecordRed else Color.Gray),
         )
