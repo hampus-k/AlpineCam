@@ -54,6 +54,8 @@ class ClipRepository(
         clip.copy(id = dao.insert(clip))
     }
 
+    suspend fun get(clipId: Long): ClipEntity? = dao.get(clipId)
+
     suspend fun finishClip(clipId: Long, uri: Uri, durationMs: Long) {
         val clip = dao.get(clipId) ?: return
         dao.update(clip.copy(uri = uri.toString(), durationMs = durationMs, status = ClipStatus.DONE))

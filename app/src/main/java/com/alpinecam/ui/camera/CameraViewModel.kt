@@ -138,9 +138,20 @@ class CameraViewModel(private val container: AppContainer, private val sessionId
         _state.update { it.copy(cameraReady = false) }
     }
 
+    /**
+     * Väljer åkare. Under en inspelning taggas det pågående klippet om till den valda åkaren
+     * (om man valde fel vid start och ser vem det är först under åket).
+     */
     fun selectRacer(racerId: Long?) {
-        if (_state.value.isRecording) return
+        if (racerId != null && _state.value.participants.none { it.racer.id == racerId }) return
         _state.update { it.copy(selectedRacerId = racerId) }
+    }
+
+    private fun recordingListener(clip: ClipEntity): (RecordingEvent) -> Unit = { event ->
+        when (event) {
+            is RecordingEvent.Progress -> _state.update { it.copy(recordingMs = event.durationMs) }
+            is RecordingEvent.Finished -> onRecordingFinished(clip, event)
+        }
     }
 
     /** Start/stopp, från skärmknappen eller en volymknapp. */
@@ -157,12 +168,7 @@ class CameraViewModel(private val container: AppContainer, private val sessionId
         viewModelScope.launch {
             val racer = s.selectedRacer
             val clip = container.clips.beginClip(session, racer, ClipType.VIDEO)
-            val started = controller.startRecording(clip.fileName, clip.relativePath) { event ->
-                when (event) {
-                    is RecordingEvent.Progress -> _state.update { it.copy(recordingMs = event.durationMs) }
-                    is RecordingEvent.Finished -> onRecordingFinished(clip, racer, event)
-                }
-            }
+            val started = controller.startRecording(clip.fileName, clip.relativePath, recordingListener(clip))
             if (started) {
                 _state.update { it.copy(isRecording = true, busy = false, recordingMs = 0) }
             } else {
@@ -172,7 +178,9 @@ class CameraViewModel(private val container: AppContainer, private val sessionId
         }
     }
 
-    private fun onRecordingFinished(clip: ClipEntity, racer: RacerEntity?, event: RecordingEvent.Finished) {
+    private fun onRecordingFinished(clip: ClipEntity, event: RecordingEvent.Finished) {
+        // Den åkare som är vald när inspelningen stoppas gäller, även om den byttes under åket.
+        val racer = _state.value.selectedRacer
         _state.update { it.copy(isRecording = false, recordingMs = 0) }
         // appScope: klippet ska sparas även om kameravyn just stängdes.
         container.appScope.launch {
@@ -183,7 +191,10 @@ class CameraViewModel(private val container: AppContainer, private val sessionId
                 return@launch
             }
             container.clips.finishClip(clip.id, uri, event.durationMs)
-            showUndo(UndoInfo(clip.id, racer?.id, racer?.let { "${it.firstName} ${it.lastName}" }.orEmpty(), clip.runNumber))
+            // Byte av åkare under inspelningen: tagga om, så att åknummer och filnamn räknas om.
+            if (racer?.id != clip.racerId) container.clips.retag(clip.id, racer?.id)
+            val runNumber = container.clips.get(clip.id)?.runNumber ?: clip.runNumber
+            showUndo(UndoInfo(clip.id, racer?.id, racer?.let { "${it.firstName} ${it.lastName}" }.orEmpty(), runNumber))
             advanceFrom(racer?.id)
         }
     }

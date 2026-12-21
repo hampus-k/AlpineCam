@@ -29,6 +29,18 @@ android {
         }
     }
 
+    signingConfigs {
+        // Fast debug-nyckel i repot, så att alla CI-byggen har samma signatur. Googles OAuth-klient
+        // för YouTube-inloggningen är knuten till paketnamn + SHA-1 för den här nyckeln, och en ny
+        // APK kan installeras ovanpå en gammal utan att data försvinner.
+        getByName("debug") {
+            storeFile = file("debug.keystore")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
