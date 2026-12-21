@@ -157,8 +157,32 @@
     <string name="sslk_needs_update">Ändrad, publiceras igen</string>
     <string name="youtube_link">YouTube-länk …</string>
     <string name="youtube_link_title">YouTube-länk</string>
-    <string name="youtube_link_hint">Klistra in länken till det uppladdade klippet. Tills YouTube-synken finns i appen laddar du upp klippet själv.</string>
+    <string name="youtube_link_hint">Klistra in en länk om du har laddat upp klippet på annat sätt. Annars fylls den i av YouTube-synken.</string>
     <string name="youtube_link_invalid">Det går inte att läsa ut en YouTube-video ur länken.</string>
     <string name="youtube_badge">YouTube</string>
     <string name="remove">Ta bort</string>
+    <!-- YouTube -->
+    <string name="youtube_title">YouTube</string>
+    <string name="youtube_intro">Logga in med ditt Google-konto för att ladda upp passets klipp till din YouTube-kanal som olistade videor. Länken sparas på klippet.</string>
+    <string name="youtube_connect">Logga in med Google</string>
+    <string name="youtube_disconnect">Logga ut</string>
+    <string name="youtube_connected">Inloggad. Appen får ladda upp videor till YouTube.</string>
+    <string name="youtube_disconnect_hint">Åtkomsten tas bort helt under Säkerhet → Appar från tredje part i ditt Google-konto.</string>
+    <string name="youtube_wifi_only">Ladda bara upp på wifi</string>
+    <string name="youtube_connect_failed">Inloggningen till YouTube misslyckades: %1$s</string>
+    <string name="youtube_sync">Synka till YouTube (%1$d)</string>
+    <string name="youtube_sync_none">Alla videoklipp är uppladdade</string>
+    <string name="youtube_not_connected">Logga in på YouTube under Inställningar för att synka klippen.</string>
+    <string name="youtube_waiting_wifi">Väntar på wifi för att ladda upp …</string>
+    <string name="youtube_waiting">Väntar på nät för att ladda upp …</string>
+    <string name="youtube_sync_starting">Förbereder uppladdning …</string>
+    <string name="youtube_sync_progress">Klipp %1$d av %2$d, %3$d %%</string>
+    <string name="youtube_sync_done">Uppladdat till YouTube: %1$d klipp.</string>
+    <string name="youtube_sync_failed">YouTube-synken misslyckades: %1$s</string>
+    <string name="youtube_sync_needs_login">Logga in på YouTube igen under Inställningar.</string>
+    <string name="youtube_sync_cancel">Avbryt</string>
+    <string name="youtube_channel_name">Uppladdning till YouTube</string>
+    <string name="youtube_notification_title">Laddar upp till YouTube</string>
+    <string name="copy_link">Kopiera länk</string>
+    <string name="link_copied">Länken är kopierad.</string>
 </resources>

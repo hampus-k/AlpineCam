@@ -9,6 +9,10 @@ import com.alpinecam.data.db.RacerEntity
 import com.alpinecam.data.db.SessionEntity
 import com.alpinecam.data.sslk.PublishStatus
 import com.alpinecam.data.sslk.SslkPublishWorker
+import com.alpinecam.data.youtube.YouTubeSyncStatus
+import com.alpinecam.data.youtube.YouTubeSyncWorker
+import com.alpinecam.domain.ClipStatus
+import com.alpinecam.domain.ClipType
 import com.alpinecam.domain.SessionStatus
 import com.alpinecam.domain.SslkAction
 import com.alpinecam.domain.SslkPublish
@@ -40,6 +44,11 @@ data class SessionDetailState(
     /** Klipp på SSLK-åkare som saknar YouTube-länk. */
     val sslkMissingYoutube: Int = 0,
     val publishStatus: PublishStatus = PublishStatus.Idle,
+    val youtubeConnected: Boolean = false,
+    val youtubeWifiOnly: Boolean = true,
+    /** Videoklipp som inte är uppladdade till YouTube än. */
+    val youtubePending: Int = 0,
+    val youtubeStatus: YouTubeSyncStatus = YouTubeSyncStatus.Idle,
 )
 
 /** Val av SSLK-pass att koppla (SP-04). [candidates] null medan listan hämtas. */
@@ -77,6 +86,9 @@ class SessionDetailViewModel(private val container: AppContainer, private val se
                 val sslkId = c.racerId?.let { racersById[it] }?.sslkId
                 SslkPublish.action(c.youtubeId, sslkId, c.sslkVideoId, c.sslkNeedsUpdate) != SslkAction.NONE
             },
+            youtubePending = clips.count { c ->
+                c.type == ClipType.VIDEO && c.status == ClipStatus.DONE && c.uri != null && c.youtubeId == null
+            },
             sslkMissingYoutube = clips.count { c ->
                 c.youtubeId == null && c.racerId?.let { racersById[it] }?.sslkId != null
             },
@@ -87,8 +99,16 @@ class SessionDetailViewModel(private val container: AppContainer, private val se
         base,
         container.sslk.account,
         SslkPublishWorker.status(container.appContext, sessionId),
-    ) { s, account, publish ->
-        s.copy(sslkLoggedIn = account.loggedIn, publishStatus = publish)
+        container.youtube.store.settings,
+        YouTubeSyncWorker.status(container.appContext, sessionId),
+    ) { s, account, publish, youtube, youtubeStatus ->
+        s.copy(
+            sslkLoggedIn = account.loggedIn,
+            publishStatus = publish,
+            youtubeConnected = youtube.connected,
+            youtubeWifiOnly = youtube.wifiOnly,
+            youtubeStatus = youtubeStatus,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SessionDetailState())
 
     private val _picker = MutableStateFlow<SslkPicker?>(null)
@@ -123,6 +143,12 @@ class SessionDetailViewModel(private val container: AppContainer, private val se
         _picker.value = null
         viewModelScope.launch { container.sslk.linkSession(sessionId, s) }
     }
+
+    /** Köar uppladdningen till YouTube; den körs när telefonen har (wifi-)nät. */
+    fun syncToYoutube() =
+        YouTubeSyncWorker.enqueue(container.appContext, sessionId, container.youtube.store.settings.value.wifiOnly)
+
+    fun cancelYoutubeSync() = YouTubeSyncWorker.cancel(container.appContext, sessionId)
 
     /** Köar publiceringen; den körs när telefonen har nät (SP-05, SP-07). */
     fun publishToSslk() = SslkPublishWorker.enqueue(container.appContext, sessionId)
