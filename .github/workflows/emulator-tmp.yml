@@ -1,0 +1,54 @@
+name: Emulator (tillfällig)
+on: push
+permissions: { contents: read, actions: read }
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "17" }
+      - uses: actions/setup-node@v5
+        with: { node-version: 24 }
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Bygg
+        run: |
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$PATH
+          (yes | sdkmanager --licenses >/dev/null || true; sdkmanager "emulator" "platform-tools" "system-images;android-34;google_apis;x86_64" >/tmp/sdk.log 2>&1) &
+          SDK=$!
+          git clone -q --depth 1 -b forslag/analys-under-film https://github.com/hampus-k/sslk-training-planner /tmp/coachen
+          (cd /tmp/coachen/server && npm ci >/dev/null 2>&1 && npm run build)
+          ./gradlew --no-daemon assembleDebug assembleDebugAndroidTest testDebugUnitTest
+          mkdir /tmp/new; cp app/build/outputs/apk/debug/*.apk app/build/outputs/apk/androidTest/debug/*.apk /tmp/new
+          gh run download 51402254069 -R $GITHUB_REPOSITORY -n alpinecam-debug-apk -D /tmp/old
+          wait $SDK
+        env: { GH_TOKEN: "${{ github.token }}" }
+      - name: Emulator
+        timeout-minutes: 9
+        run: |
+          cd /tmp/coachen; mkdir -p app/dist; [ -f app/dist/index.html ] || cp app/index.html app/dist/
+          SSLK_DATA=/tmp/cdata PORT=8099 ADMIN_USERNAME=admin ADMIN_PASSWORD=admin1 node server/dist/server.mjs >/tmp/coachen.log 2>&1 &
+          sleep 3
+          curl -sf -c /tmp/cj -H 'Content-Type: application/json' -d '{"username":"admin","password":"admin1"}' http://localhost:8099/api/auth/login
+          for n in Ella Olle; do curl -sf -b /tmp/cj -H 'Content-Type: application/json' -d "{\"name\":\"$n Test\",\"group\":\"U14\"}" http://localhost:8099/api/riders; done
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+          export PATH=$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH
+          export ANDROID_AVD_HOME=$HOME/.android/avd; mkdir -p $ANDROID_AVD_HOME
+          echo no | avdmanager create avd -n t -k "system-images;android-34;google_apis;x86_64" -d pixel_7
+          emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -memory 4096 >/tmp/emu.log 2>&1 &
+          timeout 120 adb wait-for-device
+          timeout 300 bash -c 'until [ "$(adb shell getprop sys.boot_completed | tr -d "\r")" = 1 ]; do sleep 3; done'
+          sleep 10; adb root; sleep 3; timeout 60 adb wait-for-device
+          adb install /tmp/old/app-debug.apk
+          adb shell am start -W -n com.alpinecam/.MainActivity; sleep 8
+          adb shell am force-stop com.alpinecam
+          DB=/data/data/com.alpinecam/databases/alpinecam.db
+          adb shell "sqlite3 $DB \"PRAGMA user_version; INSERT INTO sessions(id,date,location,discipline,note,status) VALUES(77,20000,'Gamla','SL','','FINISHED'); INSERT INTO clips(id,sessionId,type,startedAt,durationMs,fileName,relativePath,note,status) VALUES(77,77,'VIDEO',1,1,'a.mp4','x','','DONE'); INSERT INTO analyses(id,clipId,createdAt,text) VALUES(77,77,1,'Gammal');\""
+          adb shell "chown \$(stat -c %u:%g /data/data/com.alpinecam) $DB*; restorecon $DB*"
+          adb install -r /tmp/new/app-debug.apk; adb install -r /tmp/new/app-debug-androidTest.apk
+          adb reverse tcp:8099 tcp:8099; adb logcat -c
+          timeout 150 adb shell am instrument -w -r com.alpinecam.test/androidx.test.runner.AndroidJUnitRunner | tee /tmp/result.txt || true
+          adb logcat -d -s SYNC AndroidRuntime | tail -60; tail -20 /tmp/coachen.log
+          grep -q "OK (1 test)" /tmp/result.txt
