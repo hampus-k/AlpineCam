@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.systemGestureExclusion
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Undo
 import androidx.compose.material.icons.filled.ArrowOutward
@@ -268,6 +269,8 @@ private fun DrawingCanvas(
     Canvas(
         Modifier
             .aspectRatio(aspectRatio(image, crop))
+            // Ett streck som börjar vid skärmkanten ska inte bli ett tillbakasvep.
+            .systemGestureExclusion()
             // Verktyg och färg läses när fingret sätts ned. Startades gesten om vid varje byte skulle ett
             // streck som börjar direkt efteråt tappas.
             .pointerInput(Unit) {
@@ -337,9 +340,10 @@ private fun CropCanvas(
     val imageBitmap = remember(image) { image.asImageBitmap() }
     Canvas(
         Modifier
-            // Plats för fingret när ett hörn ligger vid bildens kant.
-            .padding(16.dp)
+            // Plats för fingret när ett hörn ligger vid bildens kant, och skydd mot Androids tillbakasvep.
+            .padding(32.dp)
             .aspectRatio(aspectRatio(image, CropRect.FULL))
+            .systemGestureExclusion()
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()

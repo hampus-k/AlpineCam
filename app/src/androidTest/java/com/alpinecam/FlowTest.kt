@@ -113,7 +113,7 @@ class FlowTest {
         assertEquals(a.baseImageFile, b.baseImageFile); assertNotEquals(a.imageFile, b.imageFile); assertEquals(b.files, files())
         // Avbryt byte av stillbild, byt sedan på riktigt
         desc("Ändra analysen").click(); text("Byt stillbild").click(); shot("23-valj-still"); text("Avbryt").click(); text("Byt stillbild").click()
-        desc("Föregående bild").click(); Thread.sleep(800); text("Stillbild").click(); desc("Ring").click()
+        Thread.sleep(3000); desc("Föregående bild").click(); Thread.sleep(3000); text("Stillbild").click(); desc("Ring").click()
         d.swipe(d.displayWidth / 3, d.displayHeight * 55 / 100, d.displayWidth * 2 / 3, d.displayHeight / 2, 30); shot("24-ny-still")
         desc("Rensa alla ritningar").click(); text("Rensa").click(); Thread.sleep(500)
         d.swipe(d.displayWidth / 3, d.displayHeight * 45 / 100, d.displayWidth * 2 / 3, d.displayHeight / 2, 30)
@@ -149,7 +149,7 @@ class FlowTest {
         d.findObject(androidx.test.uiautomator.UiSelector().packageName("com.alpinecam"))
             .performTwoPointerGesture(q(.35, .5), q(.45, .5), q(.15, .5), q(.65, .5), 20)
         shot("17a-zoom"); d.swipe(pw / 4, ph * 47 / 100, pw / 2, ph / 2, 30); shot("17b-zoom-pil")
-        desc("Beskär").click(); shot("17c-beskar"); text("Hela bilden").click(); d.swipe(1030, 1420, 640, 1200, 30); shot("17d-horn")
+        desc("Beskär").click(); shot("17c-beskar"); text("Hela bilden").click(); d.swipe(990, 1400, 640, 1200, 30); shot("17d-horn")
         text("Beskär").click(); shot("17e-beskuren"); text("Nästa").click(); shot("17f-text"); text("Spara").click()
         text("Åk 5 · Foto").click(); find(By.desc("Ändra analysen")); shot("18-foto-sparad")
         val photoClip = runBlocking { c.database.clipDao().getForSession(c.clips.get(clipId)!!.sessionId) }.single { it.runNumber == 5 }.id

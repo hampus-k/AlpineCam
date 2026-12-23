@@ -143,7 +143,7 @@ fun AnalysisScreen(vm: AnalysisViewModel, onBack: () -> Unit) {
         if (player != null) {
             player.pause()
             val frame = player.captureFrame()
-            vm.drawOn(frame, frame?.let { viewport.crop(it.width, it.height) }, player.positionMs)
+            vm.drawOn(frame, frame?.let { viewport.crop(it.width, it.height) }, player.shownPositionMs)
         } else {
             val frame = (photo as? PhotoState.Loaded)?.bitmap
             vm.drawOn(frame, frame?.let { viewport.crop(it.width, it.height) }, null)

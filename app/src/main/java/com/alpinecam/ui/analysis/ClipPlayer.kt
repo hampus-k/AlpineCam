@@ -38,6 +38,9 @@ class ClipPlayer(context: Context, uri: Uri) : Player.Listener {
         private set
     var positionMs by mutableLongStateOf(0)
         private set
+    /** Positionen för bilden på skärmen. Släpar efter [positionMs] medan en sökning pågår. */
+    var shownPositionMs = 0L
+        private set
     var durationMs by mutableLongStateOf(0)
         private set
     var speed by mutableFloatStateOf(1f)
@@ -110,7 +113,9 @@ class ClipPlayer(context: Context, uri: Uri) : Player.Listener {
     }
 
     fun updatePosition() {
-        if (activeSeek == null) positionMs = player.currentPosition.coerceAtMost(durationMs)
+        if (activeSeek != null) return
+        positionMs = player.currentPosition.coerceAtMost(durationMs)
+        shownPositionMs = positionMs
     }
 
     /** Bilden som visas just nu, i filmens egen upplösning. */
@@ -128,6 +133,7 @@ class ClipPlayer(context: Context, uri: Uri) : Player.Listener {
         if (playbackState != Player.STATE_READY && playbackState != Player.STATE_ENDED) return
         durationMs = player.duration.coerceAtLeast(0)
         val done = activeSeek ?: return
+        shownPositionMs = done
         if (done == wantedSeek) activeSeek = null else startSeek()
     }
 
