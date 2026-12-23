@@ -64,7 +64,7 @@ Ett pass kan planeras i förväg eller startas med ett tryck i backen; båda vä
 | PA-04 | Ändra deltagarlistan medan passet pågår (någon kommer sent eller går hem). | Ska |
 | PA-05 | Sätta startordning genom att dra i listan. Standard är efternamn i bokstavsordning. | Bör |
 | PA-06 | Avsluta ett pass. Ett avslutat pass kan öppnas igen. | Ska |
-| PA-07 | Lista pass, nyast först, med antal klipp och deltagare per pass. | Ska |
+| PA-07 | Lista pass på startsidan: dagens, sedan kommande i tidsordning, sedan tidigare med det senaste först, med antal klipp och deltagare per pass. | Ska |
 | PA-08 | Ta bort ett pass. Appen frågar om klippen också ska raderas och visar hur många det gäller. | Ska |
 
 ## Krav: inspelning med åkartaggning
@@ -182,6 +182,10 @@ Tränaren kan publicera passets YouTube-länkar i SSLK Pass, så att åkarna ser
 | SP-06 | Klipp på lokala eller okända åkare publiceras inte. De får bara sin YouTube-länk i appen. | Ska |
 | SP-07 | Publiceringen köas och körs när det finns nät, på samma sätt som YouTube-synken. | Ska |
 | SP-08 | Taggas ett publicerat klipp om, uppdateras filmen i SSLK Pass (`PUT /api/videos/{id}`). | Bör |
+| SP-09 | Hämta kommande publicerade pass för tränarens grupper (`GET /api/sessions`) som planerade pass, redan kopplade till SSLK-passet: datum, starttid, plats och rubrik. Deltagarna är de aktiva åkarna i passets grupper. Disciplinen gissas ur rubriken. Utkast hämtas inte. | Ska |
+| SP-10 | Ett hämtat pass följer ändringar i SSLK Pass tills det startas i appen. Datum och plats ändras bara i SSLK Pass. Disciplin och anteckning ändras i appen, liksom deltagarna; har tränaren ändrat dem rör synken dem inte. | Ska |
+| SP-11 | Ett hämtat pass utan klipp som aldrig startats tas bort när det ställs in i SSLK Pass eller dagen har passerat. Pass med klipp tas aldrig bort av synken. Ett pass som tränaren raderar i appen hämtas inte igen. | Ska |
+| SP-12 | Synken körs i bakgrunden ungefär var åttonde timme, när startsidan visas (högst en gång per kvart) och med en knapp på startsidan. | Ska |
 
 I SSLK Pass har en åkare exakt en grupp (U8–U16), medan en åkare i AlpineCam kan vara med i flera. En SSLK-åkare får sin SSLK-grupp i appen.
 

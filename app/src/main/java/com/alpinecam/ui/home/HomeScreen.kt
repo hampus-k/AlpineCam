@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
@@ -18,36 +19,46 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.alpinecam.domain.SessionList
 import com.alpinecam.R
 import com.alpinecam.data.db.SessionWithCounts
 import com.alpinecam.ui.common.disciplineLabel
-import com.alpinecam.ui.common.formatDate
+import com.alpinecam.ui.common.formatDateTime
 import com.alpinecam.ui.common.statusLabel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -62,13 +73,32 @@ fun HomeScreen(
 ) {
     val sessions by vm.sessions.collectAsStateWithLifecycle()
     val groups by vm.groups.collectAsStateWithLifecycle()
+    val today by vm.today.collectAsStateWithLifecycle()
+    val sslkLoggedIn by vm.sslkLoggedIn.collectAsStateWithLifecycle()
+    val syncing by vm.syncing.collectAsStateWithLifecycle()
+    val message by vm.message.collectAsStateWithLifecycle()
     var showQuickStart by remember { mutableStateOf(false) }
+    var showAllUpcoming by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
+    val snackbar = remember { SnackbarHostState() }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.onShown() }
+    LaunchedEffect(message) {
+        val m = message ?: return@LaunchedEffect
+        snackbar.showSnackbar(context.getString(m.res, *m.args.toTypedArray()))
+        vm.messageShown()
+    }
 
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.app_name), fontWeight = FontWeight.Bold) },
                 actions = {
+                    if (sslkLoggedIn) {
+                        IconButton(onClick = vm::syncSslk, enabled = !syncing) {
+                            Icon(Icons.Default.Sync, contentDescription = stringResource(R.string.sslk_sync_all))
+                        }
+                    }
                     IconButton(onClick = onRacers) {
                         Icon(Icons.Default.Groups, contentDescription = stringResource(R.string.racers_title))
                     }
@@ -78,8 +108,10 @@ fun HomeScreen(
                 },
             )
         },
+        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(Modifier.padding(padding).fillMaxSize()) {
+            if (syncing) LinearProgressIndicator(Modifier.fillMaxWidth())
             Row(
                 Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -105,12 +137,34 @@ fun HomeScreen(
                 list.isEmpty() -> Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.no_sessions), style = MaterialTheme.typography.bodyLarge)
                 }
-                else -> LazyColumn(
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    items(list, key = { it.session.id }) { item ->
-                        SessionCard(item, onClick = { onOpenSession(item.session.id) })
+                else -> {
+                    val sections = remember(list, today) {
+                        SessionList.split(list, today, { it.session.date }, { it.session.startTime })
+                    }
+                    LazyColumn(
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        sessionSection(R.string.sessions_today, sections.today, onOpenSession)
+                        sessionSection(
+                            R.string.sessions_upcoming,
+                            if (showAllUpcoming) sections.upcoming else sections.upcoming.take(UPCOMING_SHOWN),
+                            onOpenSession,
+                        )
+                        if (sections.upcoming.size > UPCOMING_SHOWN) {
+                            item(key = "upcoming-toggle") {
+                                TextButton(
+                                    onClick = { showAllUpcoming = !showAllUpcoming },
+                                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                ) {
+                                    Text(
+                                        if (showAllUpcoming) stringResource(R.string.show_fewer)
+                                        else stringResource(R.string.show_all_upcoming, sections.upcoming.size)
+                                    )
+                                }
+                            }
+                        }
+                        sessionSection(R.string.sessions_past, sections.past, onOpenSession)
                     }
                 }
             }
@@ -145,6 +199,23 @@ fun HomeScreen(
     }
 }
 
+/** Så många kommande pass visas innan tränaren trycker på "Visa alla", så att tidigare pass är nära. */
+private const val UPCOMING_SHOWN = 3
+
+private fun LazyListScope.sessionSection(title: Int, list: List<SessionWithCounts>, onOpen: (Long) -> Unit) {
+    if (list.isEmpty()) return
+    item(key = "header-$title") {
+        Text(
+            stringResource(title),
+            style = MaterialTheme.typography.titleSmall,
+            modifier = Modifier.padding(top = 8.dp),
+        )
+    }
+    items(list, key = { it.session.id }) { item ->
+        SessionCard(item, onClick = { onOpen(item.session.id) })
+    }
+}
+
 @Composable
 private fun QuickStartOption(label: String, color: Color?, onClick: () -> Unit) {
     Row(
@@ -165,12 +236,15 @@ private fun SessionCard(item: SessionWithCounts, onClick: () -> Unit) {
         Column(Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    formatDate(s.date),
+                    formatDateTime(s.date, s.startTime),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.weight(1f),
                 )
                 Text(statusLabel(s.status), style = MaterialTheme.typography.labelLarge)
+            }
+            if (s.sslkImported && !s.sslkSessionTitle.isNullOrBlank()) {
+                Text(s.sslkSessionTitle, style = MaterialTheme.typography.bodyLarge)
             }
             Text(
                 listOf(s.location.ifBlank { stringResource(R.string.no_location) }, disciplineLabel(s.discipline))

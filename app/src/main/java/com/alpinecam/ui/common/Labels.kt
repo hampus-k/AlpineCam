@@ -33,6 +33,10 @@ private val dateFormat = DateTimeFormatter.ofPattern("EEE d MMM yyyy", Locale.fo
 
 fun formatDate(date: LocalDate): String = date.format(dateFormat)
 
+/** Datum och eventuell starttid, t.ex. "sön 27 dec. 2026 10:00". */
+fun formatDateTime(date: LocalDate, start: String?): String =
+    listOf(formatDate(date), start.orEmpty()).filter { it.isNotBlank() }.joinToString(" ")
+
 fun formatDuration(ms: Long): String {
     val totalSeconds = ms / 1000
     return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)

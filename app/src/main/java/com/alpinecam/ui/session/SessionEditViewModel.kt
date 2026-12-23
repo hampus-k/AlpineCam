@@ -6,6 +6,7 @@ import com.alpinecam.AppContainer
 import com.alpinecam.data.db.GroupEntity
 import com.alpinecam.data.db.RacerEntity
 import com.alpinecam.data.db.SessionEntity
+import com.alpinecam.data.db.managedBySslk
 import com.alpinecam.domain.Discipline
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -18,6 +19,8 @@ import java.time.LocalDate
 data class SessionEditState(
     val loaded: Boolean = false,
     val isNew: Boolean = true,
+    /** Datum och plats kommer från SSLK Pass och ändras där (SP-10). */
+    val managedBySslk: Boolean = false,
     val date: LocalDate = LocalDate.now(),
     val location: String = "",
     val discipline: Discipline = Discipline.SL,
@@ -33,12 +36,14 @@ class SessionEditViewModel(private val container: AppContainer, private val sess
     private val _state = MutableStateFlow(SessionEditState())
     val state: StateFlow<SessionEditState> = _state.asStateFlow()
     private var original: SessionEntity? = null
+    private var originalSelected: Set<Long> = emptySet()
 
     init {
         viewModelScope.launch {
             val session = sessionId?.let { container.sessions.get(it) }
             original = session
             val selected = sessionId?.let { container.sessions.participantIds(it).toSet() }.orEmpty()
+            originalSelected = selected
             val racers = container.racers.racers.first().filter { !it.archived || it.id in selected }
             val activeIds = racers.filter { !it.archived }.map { it.id }.toSet()
             val groupMembers = container.racers.memberships.first()
@@ -48,6 +53,7 @@ class SessionEditViewModel(private val container: AppContainer, private val sess
             _state.value = SessionEditState(
                 loaded = true,
                 isNew = session == null,
+                managedBySslk = session?.managedBySslk == true,
                 date = session?.date ?: LocalDate.now(),
                 location = session?.location.orEmpty(),
                 discipline = session?.discipline ?: Discipline.SL,
@@ -84,7 +90,13 @@ class SessionEditViewModel(private val container: AppContainer, private val sess
         viewModelScope.launch {
             val base = original ?: SessionEntity(date = s.date)
             val id = container.sessions.save(
-                base.copy(date = s.date, location = s.location.trim(), discipline = s.discipline, note = s.note.trim()),
+                base.copy(
+                    date = s.date,
+                    location = s.location.trim(),
+                    discipline = s.discipline,
+                    note = s.note.trim(),
+                    participantsEdited = base.participantsEdited || (base.sslkImported && s.selected != originalSelected),
+                ),
                 s.selected,
             )
             onSaved(id)

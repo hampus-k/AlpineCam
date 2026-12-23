@@ -169,7 +169,7 @@ private fun SslkSection(account: SslkAccount, busy: Boolean, vm: SettingsViewMod
             style = MaterialTheme.typography.bodyMedium,
         )
         Button(onClick = vm::sslkSync, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
-            Text(stringResource(R.string.sslk_sync_riders))
+            Text(stringResource(R.string.sslk_sync_all))
         }
         OutlinedButton(onClick = vm::sslkLogout, enabled = !busy, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
             Text(stringResource(R.string.sslk_logout))

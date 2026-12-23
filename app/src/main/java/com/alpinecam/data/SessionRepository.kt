@@ -29,12 +29,14 @@ class SessionRepository(
      * startordningen; nya läggs sist, i bokstavsordning på efternamn.
      */
     suspend fun save(session: SessionEntity, racerIds: Set<Long>): Long = db.withTransaction {
-        val id = if (session.id == 0L) dao.insert(session) else session.id.also { dao.update(session) }
+        // Synken mot SSLK Pass kan ha tagit bort passet medan det redigerades; då skapas det igen.
+        val isNew = session.id == 0L || dao.get(session.id) == null
+        val id = if (isNew) dao.insert(session) else session.id.also { dao.update(session) }
         setParticipants(id, racerIds)
         id
     }
 
-    private suspend fun setParticipants(sessionId: Long, racerIds: Set<Long>) {
+    suspend fun setParticipants(sessionId: Long, racerIds: Set<Long>) {
         val current = dao.getParticipants(sessionId).map { it.racerId }.filter { it in racerIds }
         val racersById = racerDao.getAll().associateBy { it.id }
         val added = (racerIds - current.toSet())

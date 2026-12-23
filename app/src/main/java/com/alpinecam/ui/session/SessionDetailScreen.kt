@@ -101,7 +101,7 @@ import com.alpinecam.data.sslk.SslkRepository
 import com.alpinecam.domain.SessionStatus
 import com.alpinecam.domain.YouTubeLinks
 import com.alpinecam.ui.common.disciplineLabel
-import com.alpinecam.ui.common.formatDate
+import com.alpinecam.ui.common.formatDateTime
 import com.alpinecam.ui.common.formatDuration
 import com.alpinecam.ui.common.statusLabel
 import kotlinx.coroutines.launch
@@ -172,7 +172,7 @@ fun SessionDetailScreen(
                 )
             } else {
                 TopAppBar(
-                    title = { Text(session?.let { formatDate(it.date) }.orEmpty()) },
+                    title = { Text(session?.let { formatDateTime(it.date, it.startTime) }.orEmpty()) },
                     navigationIcon = {
                         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                     },

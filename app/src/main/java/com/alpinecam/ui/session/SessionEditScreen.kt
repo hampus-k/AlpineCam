@@ -43,6 +43,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alpinecam.R
+import com.alpinecam.data.db.listName
 import com.alpinecam.domain.Discipline
 import com.alpinecam.ui.common.disciplineLabel
 import com.alpinecam.ui.common.formatDate
@@ -80,7 +81,7 @@ fun SessionEditScreen(vm: SessionEditViewModel, onBack: () -> Unit, onSaved: (Lo
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                OutlinedButton(onClick = { showDatePicker = true }, enabled = !s.managedBySslk, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     Icon(Icons.Default.CalendarMonth, null)
                     Text(formatDate(s.date), Modifier.padding(start = 8.dp))
                 }
@@ -88,6 +89,12 @@ fun SessionEditScreen(vm: SessionEditViewModel, onBack: () -> Unit, onSaved: (Lo
             item {
                 OutlinedTextField(
                     s.location, vm::setLocation,
+                    enabled = !s.managedBySslk,
+                    supportingText = if (s.managedBySslk) {
+                        { Text(stringResource(R.string.sslk_session_readonly)) }
+                    } else {
+                        null
+                    },
                     label = { Text(stringResource(R.string.location)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -152,7 +159,7 @@ fun SessionEditScreen(vm: SessionEditViewModel, onBack: () -> Unit, onSaved: (Lo
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Checkbox(checked = r.id in s.selected, onCheckedChange = { vm.toggleRacer(r.id) })
-                    Text("${r.lastName}, ${r.firstName}", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    Text(r.listName, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
                     if (r.club.isNotBlank()) Text(r.club, style = MaterialTheme.typography.bodyMedium)
                 }
             }

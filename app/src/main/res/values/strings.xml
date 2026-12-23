@@ -19,6 +19,11 @@
     <string name="quick_start_all">Alla aktiva åkare</string>
     <string name="plan_session">Planera pass</string>
     <string name="no_sessions">Inga pass än. Tryck på Snabbstart i backen eller planera ett pass i förväg.</string>
+    <string name="sessions_today">Idag</string>
+    <string name="sessions_upcoming">Kommande</string>
+    <string name="sessions_past">Tidigare</string>
+    <string name="show_all_upcoming">Visa alla kommande (%1$d)</string>
+    <string name="show_fewer">Visa färre</string>
     <string name="no_location">Ingen plats</string>
     <string name="session_counts">%1$d deltagare · %2$d klipp</string>
 
@@ -123,7 +128,7 @@
     <string name="settings_hint">Bara lägen som telefonens bakre kamera stöder visas. Video spelas in utan ljud.</string>
     <!-- SSLK Pass -->
     <string name="sslk_title">SSLK Pass</string>
-    <string name="sslk_intro">Logga in med ditt tränarkonto i SSLK Pass för att hämta åkarna därifrån och publicera filmer till åkarna. Appen fungerar som vanligt utan inloggning.</string>
+    <string name="sslk_intro">Logga in med ditt tränarkonto i SSLK Pass för att hämta åkarna och kommande pass därifrån och publicera filmer till åkarna. Appen fungerar som vanligt utan inloggning.</string>
     <string name="sslk_url">Adress</string>
     <string name="sslk_username">Användarnamn</string>
     <string name="sslk_password">Lösenord</string>
@@ -133,9 +138,12 @@
     <string name="sslk_valid_until">Inloggningen gäller till %1$s.</string>
     <string name="sslk_expired">Inloggningen har gått ut. Logga in igen.</string>
     <string name="sslk_sync_riders">Hämta åkare från SSLK Pass</string>
-    <string name="sslk_last_sync">Åkarna hämtades senast %1$s.</string>
-    <string name="sslk_never_synced">Åkarna har inte hämtats än.</string>
+    <string name="sslk_last_sync">Åkare och pass hämtades senast %1$s.</string>
+    <string name="sslk_never_synced">Åkare och pass har inte hämtats än.</string>
     <string name="sslk_sync_done">Åkare från SSLK Pass: %1$d nya, %2$d ändrade, %3$d arkiverade.</string>
+    <string name="sslk_sync_all">Hämta åkare och pass från SSLK Pass</string>
+    <string name="sslk_sync_all_done">Åkare: %1$d nya, %2$d ändrade, %3$d arkiverade. Pass: %4$d nya, %5$d ändrade, %6$d borttagna.</string>
+    <string name="sslk_session_readonly">Passet kommer från SSLK Pass. Datum och plats ändras där.</string>
     <string name="sslk_error">SSLK Pass: %1$s</string>
     <string name="sslk_network_error">Kunde inte nå SSLK Pass. Kontrollera nätet.</string>
     <string name="sslk_badge">SSLK</string>
