@@ -58,6 +58,10 @@ class AnalysisViewModel(private val container: AppContainer, private val clipId:
     var saving by mutableStateOf(false)
         private set
 
+    /** En ny analys är sparad och vyn ska stängas. */
+    var finished by mutableStateOf(false)
+        private set
+
     /** Ett fel att visa för användaren (strängresurs). */
     var error by mutableStateOf<Int?>(null)
         private set
@@ -106,6 +110,7 @@ class AnalysisViewModel(private val container: AppContainer, private val clipId:
                 } else {
                     val image = d.image?.let { withContext(Dispatchers.Default) { renderDrawings(it, d.drawings) } }
                     container.analyses.add(clipId, text, image, d.positionMs)
+                    finished = true
                 }
                 draft = null
             } catch (e: CancellationException) {

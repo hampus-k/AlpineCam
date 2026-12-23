@@ -111,6 +111,7 @@ fun AnalysisScreen(vm: AnalysisViewModel, onBack: () -> Unit) {
     val clip = state.clip
     val uri = clip?.uri?.takeIf { clip.status == ClipStatus.DONE }
     val context = LocalContext.current
+    LaunchedEffect(vm.finished) { if (vm.finished) onBack() }
 
     val player = remember(uri, clip?.type) {
         if (uri != null && clip.type == ClipType.VIDEO) ClipPlayer(context, Uri.parse(uri)) else null
@@ -139,7 +140,8 @@ fun AnalysisScreen(vm: AnalysisViewModel, onBack: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
+    // Surface ger text och ikoner rätt färg även i mörkt läge.
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         BoxWithConstraints(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
         ) {

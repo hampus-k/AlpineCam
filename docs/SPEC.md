@@ -109,7 +109,7 @@ Tränaren kan titta på passets klipp direkt i telefonen, under eller efter pass
 | AN-02 | Zooma in på åkaren med nypgest, upp till 8 gånger. | Ska |
 | AN-03 | Ta en stillbild av det som syns, i filmens upplösning (högst 1920 bildpunkter på längsta sidan). | Ska |
 | AN-04 | Rita på stillbilden: linje, pil, ring och penna i fyra färger, med ångra. Figurerna har en mörk kant så att de syns mot snö. | Ska |
-| AN-05 | Skriva en kort text, med eller utan stillbild. Ett klipp kan ha flera analyser. | Ska |
+| AN-05 | Skriva en kort text, med eller utan stillbild. Ett klipp kan ha flera analyser. När en ny analys har sparats stängs klippet och klipplistan visas. | Ska |
 | AN-06 | Ändra texten eller radera en analys. Ritningarna är en del av bilden och kan inte ändras efter att den sparats. | Ska |
 | AN-07 | Analysera ett foto på samma sätt som en film. | Ska |
 | AN-08 | Visa i klipplistan vilka klipp som har en analys, och hoppa från en analys till rätt ställe i filmen. | Bör |
