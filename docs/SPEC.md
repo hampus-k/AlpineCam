@@ -1,6 +1,6 @@
 # AlpineCam – kravspecifikation
 
-Senast uppdaterad 2026-12-20. Levande version: https://claude.ai/artifact/CBQfewg5Mh8BoYrUYPmosx
+Senast uppdaterad 2026-12-23. Levande version: https://claude.ai/artifact/CBQfewg5Mh8BoYrUYPmosx
 
 ## Syfte och omfattning
 
@@ -11,9 +11,10 @@ Första versionen (MVP) omfattar:
 - Åkarregister med grupper
 - Träningspass, planerade i förväg eller startade direkt i backen
 - Inspelning av video och stillbild där varje fil kopplas till åkare och pass
-- En klipplista per pass, där ett klipp öppnas i telefonens egen videospelare
+- En klipplista per pass
+- Åkaranalys i appen: titta på klippet, skriv en kort text och rita på en stillbild (tillagd efter MVP)
 
-Utanför MVP: uppspelning i appen (även jog/shuttle), tidtagning, YouTube-synk och delning mellan telefoner (se Senare versioner).
+Utanför MVP: jog/shuttle, tidtagning, YouTube-synk och delning mellan telefoner (se Senare versioner).
 
 ## Användare och användningsmiljö
 
@@ -27,7 +28,7 @@ Appen används av en tränare per telefon, som står vid sidan av banan och film
 
 ## Begrepp och datamodell
 
-Datamodellen har fem tabeller i en lokal databas, och databasen är den enda sanningen om vem som är på vilket klipp.
+Datamodellen har sex tabeller i en lokal databas, och databasen är den enda sanningen om vem som är på vilket klipp.
 
 | Tabell | Innehåll | Kopplingar |
 | --- | --- | --- |
@@ -36,6 +37,7 @@ Datamodellen har fem tabeller i en lokal databas, och databasen är den enda san
 | Pass | Datum, plats, disciplin (SL, GS, SG, fri åkning, övrigt), anteckning, status (planerat, pågår, avslutat) | Har många deltagare och klipp |
 | Deltagare | Startordning i passet | Kopplar en åkare till ett pass |
 | Klipp | Typ (video/foto), starttid, längd, filens URI, åknummer, anteckning, status (spelar in, klar, saknas), YouTube-id och länk samt SSLK-film-id (version 3) | Hör till ett pass och högst en åkare |
+| Analys | Text, stillbild med ritningar (valfri), position i filmen, tidpunkt (databasversion 5) | Hör till ett klipp, som kan ha flera |
 
 Ett klipp utan åkare är tillåtet (“okänd åkare”) och kan taggas om i efterhand. Åknumret räknas upp per åkare och pass: Annas tredje åk i passet blir åk 3.
 
@@ -90,12 +92,29 @@ Kameran är alltid igång under passet, och tränaren byter åkare direkt i kame
 | IN-09 | Välja upplösning och bildfrekvens i inställningar, bland de lägen telefonen stöder. Standard är 1080p i 60 bilder/s. | Ska |
 | IN-10 | Zoom med nypgest och fasta zoomsteg (1x, 2x, 5x om telefonen har teleobjektiv). | Bör |
 | IN-11 | Klipplista per pass, grupperad per åkare, med miniatyrbild och åknummer. | Ska |
-| IN-12 | Öppna ett klipp i telefonens egen videospelare. Appen har ingen egen uppspelning i MVP. | Ska |
+| IN-12 | Ett tryck på ett klipp öppnar det i appens analysvy (se Åkaranalys). Telefonens egen videospelare nås via klippets meny. | Ska |
 | IN-13 | Radera klipp, ett i taget eller flera markerade. | Ska |
 | IN-14 | Byta åkare under pågående inspelning: ett tryck på en annan åkare taggar om det pågående klippet (om man valde fel vid start). Åknummer och filnamn räknas om när klippet sparas. | Ska |
 | IN-15 | I liggande läge ligger åkarlistan och kontrollerna i smala kolumner längs kanterna och statusen i en kompakt rad, så att bilden får mest plats. | Ska |
 | IN-16 | Genomskinligt zoomhjul ovanpå bilden, i både stående och liggande läge. Skalan är logaritmisk och täcker hela telefonens zoomområde. | Ska |
 | IN-17 | Zooma med volymknapparna, även under inspelning: håll in volym upp för att zooma in och volym ned för att zooma ut. Från 0,4 s räknas trycket som zoom och startar eller stoppar inte inspelningen. | Ska |
+
+## Krav: åkaranalys
+
+Tränaren kan titta på passets klipp direkt i telefonen, under eller efter passet, och spara en kort analys på klippet. Allt fungerar utan nät. Analysen stannar i telefonen.
+
+| ID | Krav | Prio |
+| --- | --- | --- |
+| AN-01 | Spela upp klippet i appen, pausa, dra i tidslinjen, stega en bild framåt eller bakåt och spela i 1/2 och 1/4 hastighet. | Ska |
+| AN-02 | Zooma in på åkaren med nypgest, upp till 8 gånger. | Ska |
+| AN-03 | Ta en stillbild av det som syns, i filmens upplösning (högst 1920 bildpunkter på längsta sidan). | Ska |
+| AN-04 | Rita på stillbilden: linje, pil, ring och penna i fyra färger, med ångra. Figurerna har en mörk kant så att de syns mot snö. | Ska |
+| AN-05 | Skriva en kort text, med eller utan stillbild. Ett klipp kan ha flera analyser. | Ska |
+| AN-06 | Ändra texten eller radera en analys. Ritningarna är en del av bilden och kan inte ändras efter att den sparats. | Ska |
+| AN-07 | Analysera ett foto på samma sätt som en film. | Ska |
+| AN-08 | Visa i klipplistan vilka klipp som har en analys, och hoppa från en analys till rätt ställe i filmen. | Bör |
+
+Stillbilderna ligger i appens egen mapp och syns inte i Galleriet. De raderas tillsammans med klippet eller passet, och försvinner om appen avinstalleras, precis som resten av databasen.
 
 ## Lagring och metadata
 
@@ -135,7 +154,7 @@ Appen byggs som en enda modul i Kotlin med Androids egna bibliotek, och inga tre
 | Filer | MediaStore | Delad mediemapp utan extra lagringsbehörigheter från Android 10 |
 | Arkitektur | En aktivitet, Navigation Compose, ViewModel + repository | Enkelt att testa; kameran hålls i en egen klass med tydligt livscykelägande |
 | Beroenden | Manuell injicering via en `AppContainer` | Räcker för en modul; Hilt kan läggas till senare |
-| Uppspelning | Media3 ExoPlayer | Läggs till i version 2, som grund för jog/shuttle |
+| Uppspelning | Media3 ExoPlayer | Används i analysvyn, och är grunden för jog/shuttle i version 2 |
 | Bygge | Gradle version catalog, GitHub Actions som bygger och kör enhetstester vid varje push | Samma bygge lokalt och i CI |
 
 Volymknapparna fångas i aktiviteten och skickas som händelser till kameravyn, bara när den är öppen. Start/stopp sker när knappen släpps, eftersom appen först då vet att det inte var en zoom.
@@ -146,9 +165,9 @@ Nästa steg efter MVP är analysuppspelningen, sedan YouTube-synken och koppling
 
 | Version | Innehåll |
 | --- | --- |
-| 2 | Uppspelning med jog-hjul (stega bild för bild), shuttle-reglage (variabel hastighet framåt och bakåt), slow motion och loop av ett markerat avsnitt. MVP spelar in i 60 bilder/s; om 120 bilder/s behövs för slow motion avgörs här, liksom om klippen måste kodas om med tätare nyckelbilder för snabb stegning bakåt |
+| 2 | Jog-hjul, shuttle-reglage (variabel hastighet framåt och bakåt) och loop av ett markerat avsnitt. MVP spelar in i 60 bilder/s; om 120 bilder/s behövs för slow motion avgörs här, liksom om klippen måste kodas om med tätare nyckelbilder för snabb stegning bakåt |
 | 3 | Valfri synk till YouTube och publicering i SSLK Pass (se nedan) |
-| Senare | Jämförelse av två åk sida vid sida, ritverktyg i bilden, flera tränare som delar åkarregister, koppling till tidtagning (start/mål), t.ex. från AlpinTiming |
+| Senare | Jämförelse av två åk sida vid sida, flera tränare som delar åkarregister, koppling till tidtagning (start/mål), t.ex. från AlpinTiming |
 
 ### YouTube-synk (version 3)
 

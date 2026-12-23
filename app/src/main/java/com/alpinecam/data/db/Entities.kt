@@ -127,6 +127,26 @@ data class ClipEntity(
     @ColumnInfo(defaultValue = "0") val sslkNeedsUpdate: Boolean = false,
 )
 
+/** En åkaranalys av ett klipp: text, en stillbild med ritningar, eller båda. Ett klipp kan ha flera. */
+@Entity(
+    tableName = "analyses",
+    foreignKeys = [
+        ForeignKey(entity = ClipEntity::class, parentColumns = ["id"], childColumns = ["clipId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("clipId")],
+)
+data class AnalysisEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val clipId: Long,
+    /** Epoch-millisekunder. */
+    val createdAt: Long,
+    val text: String,
+    /** Filnamn i appens mapp för analysbilder. Ritningarna är inbrända i bilden. */
+    val imageFile: String? = null,
+    /** Var i filmen stillbilden togs. Null för foton och ren text. */
+    val positionMs: Long? = null,
+)
+
 /** Ett pass med antal klipp och deltagare, för passlistan. */
 data class SessionWithCounts(
     @Embedded val session: SessionEntity,

@@ -141,6 +141,9 @@ abstract class ClipDao {
     @Query("SELECT * FROM clips WHERE id = :id")
     abstract suspend fun get(id: Long): ClipEntity?
 
+    @Query("SELECT * FROM clips WHERE id = :id")
+    abstract fun observe(id: Long): Flow<ClipEntity?>
+
     @Query("SELECT * FROM clips WHERE status = :status")
     abstract suspend fun getByStatus(status: ClipStatus): List<ClipEntity>
 
@@ -154,5 +157,34 @@ abstract class ClipDao {
     abstract suspend fun update(clip: ClipEntity)
 
     @Query("DELETE FROM clips WHERE id = :id")
+    abstract suspend fun delete(id: Long)
+}
+
+@Dao
+abstract class AnalysisDao {
+    @Query("SELECT * FROM analyses WHERE clipId = :clipId ORDER BY createdAt, id")
+    abstract fun observeForClip(clipId: Long): Flow<List<AnalysisEntity>>
+
+    @Query("SELECT DISTINCT a.clipId FROM analyses a JOIN clips c ON c.id = a.clipId WHERE c.sessionId = :sessionId")
+    abstract fun observeAnalyzedClipIds(sessionId: Long): Flow<List<Long>>
+
+    @Query("SELECT imageFile FROM analyses WHERE clipId = :clipId AND imageFile IS NOT NULL")
+    abstract suspend fun imagesForClip(clipId: Long): List<String>
+
+    @Query(
+        """
+        SELECT a.imageFile FROM analyses a JOIN clips c ON c.id = a.clipId
+        WHERE c.sessionId = :sessionId AND a.imageFile IS NOT NULL
+        """
+    )
+    abstract suspend fun imagesForSession(sessionId: Long): List<String>
+
+    @Insert
+    abstract suspend fun insert(analysis: AnalysisEntity): Long
+
+    @Query("UPDATE analyses SET text = :text WHERE id = :id")
+    abstract suspend fun setText(id: Long, text: String)
+
+    @Query("DELETE FROM analyses WHERE id = :id")
     abstract suspend fun delete(id: Long)
 }
