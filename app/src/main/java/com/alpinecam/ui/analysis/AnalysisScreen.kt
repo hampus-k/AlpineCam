@@ -176,6 +176,7 @@ fun AnalysisScreen(vm: AnalysisViewModel, onBack: () -> Unit) {
         ) {
             val landscape = maxWidth > maxHeight
             if (!mediaVisible) {
+                val maxImageHeight = if (landscape) maxHeight - HeaderHeight - 16.dp else maxHeight * 0.6f
                 Column(Modifier.fillMaxSize()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Header(state, back, Modifier.weight(1f))
@@ -185,7 +186,7 @@ fun AnalysisScreen(vm: AnalysisViewModel, onBack: () -> Unit) {
                         vm = vm,
                         analyses = state.analyses,
                         landscape = landscape,
-                        maxImageHeight = if (landscape) maxHeight - HeaderHeight - 16.dp else maxHeight * 0.6f,
+                        maxImageHeight = maxImageHeight,
                         onShowPosition = if (uri != null && clip.type == ClipType.VIDEO) showPosition else null,
                         modifier = Modifier.weight(1f),
                     )
