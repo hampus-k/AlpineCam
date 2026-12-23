@@ -1,17 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Ett berg med en kameralins. -->
+<!-- En åkare i kamerans sökare. Hjälmen är den röda inspelningspricken. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M28,74 L46,44 L56,58 L64,48 L80,74 Z" />
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M46,44 L50,50.7 L46,49 L42,50.7 Z" />
-    <path
-        android:fillColor="#E53935"
-        android:pathData="M70,36 m-7,0 a7,7 0 1,0 14,0 a7,7 0 1,0 -14,0" />
+        android:pathData="M31,40 V31 H40 M68,31 H77 V40 M77,68 V77 H68 M40,77 H31 V68"
+        android:strokeColor="#90CAF9"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="3.5" />
+    <group
+        android:translateX="-2.5"
+        android:translateY="0.8">
+        <path
+            android:pathData="M37,61 L67.5,72.1"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="3.6" />
+        <path
+            android:pathData="M53,65.5 L59,56.5 L48,51.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="6.5" />
+        <path
+            android:pathData="M48,51.5 L59,42.5"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="8" />
+        <path
+            android:pathData="M59,43.5 L66,51"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="4" />
+        <path
+            android:pathData="M66,51 L45,59"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round"
+            android:strokeWidth="1.8" />
+        <path
+            android:fillColor="#E53935"
+            android:pathData="M60.7,38.5 a4.8,4.8 0 1,0 9.6,0 a4.8,4.8 0 1,0 -9.6,0" />
+    </group>
 </vector>
