@@ -21,10 +21,23 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onPause() {
+        container.volumeKeys.cancel()
+        super.onPause()
+    }
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        val isVolume = event.keyCode == KeyEvent.KEYCODE_VOLUME_UP || event.keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
-        if (isVolume && container.volumeKeys.active) {
-            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) container.volumeKeys.press()
+        val key = when (event.keyCode) {
+            KeyEvent.KEYCODE_VOLUME_UP -> VolumeKey.UP
+            KeyEvent.KEYCODE_VOLUME_DOWN -> VolumeKey.DOWN
+            else -> null
+        }
+        val volumeKeys = container.volumeKeys
+        if (key != null && volumeKeys.active) {
+            when (event.action) {
+                KeyEvent.ACTION_DOWN -> if (event.repeatCount == 0) volumeKeys.down(key, event.eventTime)
+                KeyEvent.ACTION_UP -> volumeKeys.up(key, event.eventTime, event.isCanceled)
+            }
             return true
         }
         return super.dispatchKeyEvent(event)

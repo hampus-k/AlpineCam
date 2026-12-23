@@ -8,6 +8,7 @@ import androidx.camera.view.PreviewView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -67,11 +68,15 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alpinecam.R
+import com.alpinecam.VolumeKey
 import com.alpinecam.VolumeKeys
+import com.alpinecam.camera.ZoomInfo
 import com.alpinecam.data.db.fullName
 import com.alpinecam.ui.common.formatDuration
 import com.alpinecam.ui.theme.Amber
 import com.alpinecam.ui.theme.RecordRed
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import java.util.Locale
 
 /** Minsta tryckyta i kameravyn (NF-06). */
@@ -132,6 +137,15 @@ private fun CameraContent(vm: CameraViewModel, volumeKeys: VolumeKeys, onBack: (
         }
     }
     LaunchedEffect(Unit) { volumeKeys.presses.collect { vm.toggleRecording() } }
+    // Hålls en volymknapp nere zoomar den i stället: upp = in, ned = ut.
+    LaunchedEffect(Unit) {
+        volumeKeys.held.collectLatest { held ->
+            if (held != null) {
+                delay(VolumeKeys.HOLD_MS)
+                vm.zoomWhileHeld(zoomIn = held.key == VolumeKey.UP)
+            }
+        }
+    }
 
     Box(Modifier.fillMaxSize()) {
         AndroidView(
@@ -146,25 +160,33 @@ private fun CameraContent(vm: CameraViewModel, volumeKeys: VolumeKeys, onBack: (
 
         BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
             if (maxWidth > maxHeight) {
-                LandscapeOverlay(state, zoom.max, zoom.ratio, vm, onBack)
+                LandscapeOverlay(state, zoom, vm, onBack)
             } else {
-                PortraitOverlay(state, zoom.max, zoom.ratio, vm, onBack)
+                PortraitOverlay(state, zoom, vm, onBack)
             }
         }
     }
 }
 
 @Composable
-private fun PortraitOverlay(state: CameraUiState, maxZoom: Float, zoomRatio: Float, vm: CameraViewModel, onBack: () -> Unit) {
+private fun PortraitOverlay(state: CameraUiState, zoom: ZoomInfo, vm: CameraViewModel, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         TopBar(state, onBack)
         Banners(state, vm)
-        Box(Modifier.weight(1f).fillMaxWidth())
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            ZoomWheel(
+                zoom.ratio, zoom.min, zoom.max,
+                orientation = Orientation.Horizontal,
+                description = stringResource(R.string.zoom_wheel),
+                onZoomBy = vm::zoomBy,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 8.dp),
+            )
+        }
         state.undo?.let { undo ->
             UndoBar(undo, onUndo = vm::undoLast, onDismiss = vm::dismissUndo)
         }
         RacerSelector(state, onSelect = vm::selectRacer)
-        Controls(state, maxZoom, zoomRatio, vm)
+        Controls(state, zoom.max, zoom.ratio, vm)
     }
 }
 
@@ -175,7 +197,7 @@ private fun PortraitOverlay(state: CameraUiState, maxZoom: Float, zoomRatio: Flo
  * som 16:9-bilden lämnar på en avlång telefon.
  */
 @Composable
-private fun LandscapeOverlay(state: CameraUiState, maxZoom: Float, zoomRatio: Float, vm: CameraViewModel, onBack: () -> Unit) {
+private fun LandscapeOverlay(state: CameraUiState, zoom: ZoomInfo, vm: CameraViewModel, onBack: () -> Unit) {
     Row(Modifier.fillMaxSize()) {
         RacerColumn(state, onSelect = vm::selectRacer, modifier = Modifier.width(128.dp).fillMaxHeight())
         Box(Modifier.weight(1f).fillMaxHeight()) {
@@ -183,6 +205,13 @@ private fun LandscapeOverlay(state: CameraUiState, maxZoom: Float, zoomRatio: Fl
                 CompactTopBar(state, onBack)
                 Banners(state, vm)
             }
+            ZoomWheel(
+                zoom.ratio, zoom.min, zoom.max,
+                orientation = Orientation.Vertical,
+                description = stringResource(R.string.zoom_wheel),
+                onZoomBy = vm::zoomBy,
+                modifier = Modifier.align(Alignment.CenterEnd),
+            )
             state.undo?.let { undo ->
                 UndoBar(
                     undo,
@@ -192,7 +221,7 @@ private fun LandscapeOverlay(state: CameraUiState, maxZoom: Float, zoomRatio: Fl
                 )
             }
         }
-        SideControls(state, maxZoom, zoomRatio, vm, modifier = Modifier.width(104.dp).fillMaxHeight())
+        SideControls(state, zoom.max, zoom.ratio, vm, modifier = Modifier.width(104.dp).fillMaxHeight())
     }
 }
 

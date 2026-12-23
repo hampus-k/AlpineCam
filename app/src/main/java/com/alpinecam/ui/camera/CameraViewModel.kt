@@ -21,6 +21,7 @@ import com.alpinecam.data.db.RacerEntity
 import com.alpinecam.data.db.SessionEntity
 import com.alpinecam.domain.ClipType
 import com.alpinecam.domain.SessionStatus
+import com.alpinecam.domain.ZoomScale
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -260,6 +261,15 @@ class CameraViewModel(private val container: AppContainer, private val sessionId
     fun setZoom(ratio: Float) = controller.setZoom(ratio)
     fun zoomBy(factor: Float) = controller.setZoom(zoom.value.ratio * factor)
 
+    /** Zoomar mjukt in eller ut tills korutinen avbryts, dvs. tills volymknappen släpps. */
+    suspend fun zoomWhileHeld(zoomIn: Boolean) {
+        val step = ZoomScale.factor((if (zoomIn) 1 else -1) * KEY_ZOOM_DOUBLINGS_PER_S * KEY_ZOOM_STEP_MS / 1000f)
+        while (true) {
+            zoomBy(step)
+            delay(KEY_ZOOM_STEP_MS)
+        }
+    }
+
     override fun onCleared() {
         container.appContext.unregisterReceiver(batteryReceiver)
         controller.unbind()
@@ -269,5 +279,9 @@ class CameraViewModel(private val container: AppContainer, private val sessionId
     private companion object {
         const val UNDO_WINDOW_MS = 10_000L
         const val CRITICAL_BATTERY_PERCENT = 3
+
+        /** 1x till 5x på drygt två sekunder. */
+        const val KEY_ZOOM_DOUBLINGS_PER_S = 1.1f
+        const val KEY_ZOOM_STEP_MS = 33L
     }
 }
