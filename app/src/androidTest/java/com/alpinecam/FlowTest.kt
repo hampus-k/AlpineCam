@@ -33,6 +33,8 @@ class FlowTest {
         (box.left + box.width() * x1).toInt(), (box.top + box.height() * y1).toInt(),
         (box.left + box.width() * x2).toInt(), (box.top + box.height() * y2).toInt(), 30)
 
+    private fun scrollUp() { d.swipe(540, d.displayHeight * 93 / 100, 540, d.displayHeight * 60 / 100, 40) }
+
     @Test fun flow() {
         val c = app.container
         val clipId = runBlocking {
@@ -130,9 +132,12 @@ class FlowTest {
         ctx.startActivity(ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)!!.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         shot("12-ater")
         desc("Tillbaka").click(); text("Analys"); shot("13-lista")
-        text("Åk 4 · 0:02").click(); text("Stillbild"); Thread.sleep(1500); fun up() = d.swipe(540, d.displayHeight * 93 / 100, 540, d.displayHeight * 60 / 100, 40); up(); text("Gammal"); desc("Ändra analysen").click(); text("Rita").click(); desc("Pil").click()
+        text("Åk 4 · 0:02").click(); text("Stillbild"); Thread.sleep(1500)
+        scrollUp()
+        text("Gammal")
+        desc("Ändra analysen").click(); text("Rita").click(); desc("Pil").click()
         d.swipe(d.displayWidth / 3, d.displayHeight * 55 / 100, d.displayWidth * 2 / 3, d.displayHeight / 2, 30)
-        text("Nästa").click(); text("Spara").click(); Thread.sleep(1500); up(); text("Gammal"); shot("26-gammal")
+        text("Nästa").click(); text("Spara").click(); Thread.sleep(1500); scrollUp(); text("Gammal"); shot("26-gammal")
         val g = runBlocking { c.analyses.observeForClip(legacyClip).first() }.single()
         assertEquals("gammal.jpg", g.baseImageFile); assertNotEquals("gammal.jpg", g.imageFile); assertTrue(File(ctx.filesDir, "analysis/gammal.jpg").exists())
         desc("Nästa bild").click(); shot("14-roterad")
