@@ -32,7 +32,7 @@ class SyncTest {
     private fun noise(seed: Long): Bitmap { val r = Random(seed); val px = IntArray(1920 * 1080) { r.nextInt() or (0xFF shl 24) }; return Bitmap.createBitmap(px, 1920, 1080, Bitmap.Config.ARGB_8888) }
     private fun step(s: String) = android.util.Log.i("SYNC", s)
 
-    @Test fun sync() = runBlocking {
+    @Test fun sync(): Unit = runBlocking {
         // Version 6 -> 7
         val old = c.analyses.observeForClip(77).first().single()
         assertEquals("Gammal", old.text); assertNull(old.sslkId); step("migrering ok")
