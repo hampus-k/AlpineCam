@@ -14,8 +14,6 @@ import com.alpinecam.data.youtube.YouTubeStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
 
 /** Manuell beroendeinjicering: en instans per app. */
 class AppContainer(context: Context) {
@@ -30,20 +28,4 @@ class AppContainer(context: Context) {
     val sslk = SslkRepository(database, SslkStore(appContext))
     val youtube = YouTubeRepository(appContext, database, storage, YouTubeStore(appContext))
     val volumeKeys = VolumeKeys()
-}
-
-/**
- * Volymknapparna fångas i aktiviteten och skickas hit, men bara när kameravyn är öppen
- * ([active]). Annars fungerar de som vanligt.
- */
-class VolumeKeys {
-    @Volatile
-    var active: Boolean = false
-
-    private val _presses = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val presses: SharedFlow<Unit> = _presses
-
-    fun press() {
-        _presses.tryEmit(Unit)
-    }
 }

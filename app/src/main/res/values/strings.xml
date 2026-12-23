@@ -109,6 +109,7 @@
     <string name="low_storage_warning">Lite lagring kvar, under 2 GB.</string>
     <string name="start_recording">Starta inspelning</string>
     <string name="stop_recording">Stoppa inspelning</string>
+    <string name="zoom_wheel">Zoomhjul</string>
     <string name="take_photo">Ta stillbild</string>
     <string name="clip_saved">Sparat: %1$s</string>
     <string name="clip_saved_run">Sparat: %1$s åk %2$d</string>

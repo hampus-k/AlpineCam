@@ -80,7 +80,7 @@ Kameran är alltid igång under passet, och tränaren byter åkare direkt i kame
 | ID | Krav | Prio |
 | --- | --- | --- |
 | IN-01 | Kameravy med åkarväljare: en horisontell rad med deltagarnas namn som går att svepa i, den valda markerad. | Ska |
-| IN-02 | Spela in video utan ljud, med start/stopp på skärmen och med volymknapparna. | Ska |
+| IN-02 | Spela in video utan ljud, med start/stopp på skärmen och med ett kort tryck på valfri volymknapp. | Ska |
 | IN-03 | Ta stillbild med en egen knapp, även under pågående videoinspelning om telefonen klarar det. | Ska |
 | IN-04 | Efter stopp väljs nästa åkare i startordningen automatiskt. | Ska |
 | IN-05 | Val “Okänd åkare” för klipp där tränaren inte hann välja. | Ska |
@@ -94,6 +94,8 @@ Kameran är alltid igång under passet, och tränaren byter åkare direkt i kame
 | IN-13 | Radera klipp, ett i taget eller flera markerade. | Ska |
 | IN-14 | Byta åkare under pågående inspelning: ett tryck på en annan åkare taggar om det pågående klippet (om man valde fel vid start). Åknummer och filnamn räknas om när klippet sparas. | Ska |
 | IN-15 | I liggande läge ligger åkarlistan och kontrollerna i smala kolumner längs kanterna och statusen i en kompakt rad, så att bilden får mest plats. | Ska |
+| IN-16 | Genomskinligt zoomhjul ovanpå bilden, i både stående och liggande läge. Skalan är logaritmisk och täcker hela telefonens zoomområde. | Ska |
+| IN-17 | Zooma med volymknapparna, även under inspelning: håll in volym upp för att zooma in och volym ned för att zooma ut. Från 0,4 s räknas trycket som zoom och startar eller stoppar inte inspelningen. | Ska |
 
 ## Lagring och metadata
 
@@ -136,7 +138,7 @@ Appen byggs som en enda modul i Kotlin med Androids egna bibliotek, och inga tre
 | Uppspelning | Media3 ExoPlayer | Läggs till i version 2, som grund för jog/shuttle |
 | Bygge | Gradle version catalog, GitHub Actions som bygger och kör enhetstester vid varje push | Samma bygge lokalt och i CI |
 
-Volymknapparna fångas i aktiviteten och skickas som händelser till kameravyn, bara när den är öppen.
+Volymknapparna fångas i aktiviteten och skickas som händelser till kameravyn, bara när den är öppen. Start/stopp sker när knappen släpps, eftersom appen först då vet att det inte var en zoom.
 
 ## Senare versioner
 
