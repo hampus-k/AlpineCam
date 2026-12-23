@@ -8,10 +8,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.alpinecam.AppContainer
 import com.alpinecam.R
+import com.alpinecam.data.StillChange
 import com.alpinecam.data.db.AnalysisEntity
 import com.alpinecam.data.db.ClipEntity
 import com.alpinecam.data.db.RacerEntity
+import com.alpinecam.domain.CropRect
 import com.alpinecam.domain.Drawing
+import com.alpinecam.domain.DrawingCodec
 import com.alpinecam.domain.PixelRect
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -28,19 +31,35 @@ data class AnalysisState(
     val analyses: List<AnalysisEntity> = emptyList(),
 )
 
-/** En analys som skrivs just nu. */
+enum class DraftStage { DRAW, TEXT, PICK_STILL }
+
+/** En analys som skrivs eller ändras just nu. */
 data class AnalysisDraft(
     /** Analysen som ändras, eller null för en ny. */
     val existing: AnalysisEntity? = null,
     val text: String = existing?.text.orEmpty(),
-    /** Ny stillbild att rita på, utan ritningar. */
+    /** Stillbilden att rita på, utan ritningar. */
     val image: Bitmap? = null,
-    val positionMs: Long? = null,
-    val drawings: List<Drawing> = emptyList(),
-    /** Ritvyn visas först, sedan texten. */
-    val drawing: Boolean = false,
+    /** [image] är tagen nu och finns inte sparad. */
+    val newStill: Boolean = false,
+    val positionMs: Long? = existing?.positionMs,
+    val drawings: List<Drawing> = existing?.let { DrawingCodec.decode(it.drawings) }.orEmpty(),
+    /** Null för hela stillbilden. */
+    val crop: CropRect? = existing?.let { DrawingCodec.decodeCrop(it.crop) },
+    val stage: DraftStage = DraftStage.TEXT,
+    /** Utkastet att gå tillbaka till om ritandet eller bytet av stillbild avbryts. */
+    val previous: AnalysisDraft? = null,
 ) {
-    val hasChanges: Boolean get() = drawings.isNotEmpty() || text != existing?.text.orEmpty()
+    private val savedDrawings: List<Drawing> get() = existing?.let { DrawingCodec.decode(it.drawings) }.orEmpty()
+
+    private val savedCrop: CropRect? get() = existing?.let { DrawingCodec.decodeCrop(it.crop) }
+    private val edited: Boolean get() = drawings != savedDrawings || crop != savedCrop
+
+    val stillChanged: Boolean get() = image != null && (newStill || edited)
+
+    /** Något som användaren skulle sakna om utkastet kastades. En ny analys med bara en orörd stillbild räknas inte. */
+    val hasChanges: Boolean
+        get() = text != existing?.text.orEmpty() || edited || (existing != null && newStill)
     val canSave: Boolean get() = text.isNotBlank() || image != null || existing?.imageFile != null
 }
 
@@ -75,8 +94,20 @@ class AnalysisViewModel(private val container: AppContainer, private val clipId:
     }
 
     fun edit(analysis: AnalysisEntity) {
-        draft = AnalysisDraft(existing = analysis)
+        viewModelScope.launch {
+            val base = (analysis.baseImageFile ?: analysis.imageFile)?.let { loadImage(it, preview = false) }
+            draft = AnalysisDraft(existing = analysis, image = base)
+        }
     }
+
+    /** Ritar vidare på utkastets stillbild. */
+    fun draw() = updateDraft { it.copy(stage = DraftStage.DRAW, previous = it) }
+
+    /** Visar filmen igen, för att välja en annan stillbild till utkastet. */
+    fun pickStill() = updateDraft { it.copy(stage = DraftStage.PICK_STILL, previous = it) }
+
+    /** Tillbaka till texten utan det som ändrats sedan dess. */
+    fun revertDraft() = updateDraft { it.previous ?: it }
 
     /** Beskär [frame] till det som syns på skärmen och öppnar ritvyn. */
     fun drawOn(frame: Bitmap?, crop: PixelRect?, positionMs: Long?) {
@@ -86,7 +117,15 @@ class AnalysisViewModel(private val container: AppContainer, private val clipId:
         }
         viewModelScope.launch {
             val image = withContext(Dispatchers.Default) { cropAndScale(frame, crop) }
-            draft = AnalysisDraft(image = image, positionMs = positionMs, drawing = true)
+            // Ett utkast som väntar på en ny stillbild behåller sin text. Ritningar och beskärning hör till den gamla bilden.
+            draft = (draft ?: AnalysisDraft()).copy(
+                image = image,
+                newStill = true,
+                positionMs = positionMs,
+                drawings = emptyList(),
+                crop = null,
+                stage = DraftStage.DRAW,
+            )
         }
     }
 
@@ -104,14 +143,18 @@ class AnalysisViewModel(private val container: AppContainer, private val clipId:
         saving = true
         viewModelScope.launch {
             try {
-                val text = d.text.trim()
-                if (d.existing != null) {
-                    container.analyses.setText(d.existing.id, text)
-                } else {
-                    val image = d.image?.let { withContext(Dispatchers.Default) { renderDrawings(it, d.drawings) } }
-                    container.analyses.add(clipId, text, image, d.positionMs)
-                    finished = true
+                val still = d.image?.takeIf { d.stillChanged }?.let { image ->
+                    StillChange(
+                        newBase = image.takeIf { d.newStill },
+                        rendered = if (d.drawings.isEmpty() && d.crop == null) null
+                        else withContext(Dispatchers.Default) { renderDrawings(image, d.drawings, d.crop) },
+                        drawings = d.drawings,
+                        crop = d.crop,
+                        positionMs = d.positionMs,
+                    )
                 }
+                container.analyses.save(clipId, d.existing, d.text.trim(), still)
+                if (d.existing == null) finished = true
                 draft = null
             } catch (e: CancellationException) {
                 throw e

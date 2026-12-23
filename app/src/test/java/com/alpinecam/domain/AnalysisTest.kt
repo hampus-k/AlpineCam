@@ -18,9 +18,56 @@ class AnalysisTest {
     @Test
     fun tapIsNotAVisibleDrawing() {
         val start = Drawing(DrawTool.ARROW, 0, listOf(ImagePoint(0.5f, 0.5f)))
-        assertFalse(start.isVisible)
-        assertFalse(start.extendTo(ImagePoint(0.501f, 0.5f)).isVisible)
-        assertTrue(start.extendTo(ImagePoint(0.6f, 0.5f)).isVisible)
+        assertFalse(start.isVisible(CropRect.FULL))
+        assertFalse(start.extendTo(ImagePoint(0.501f, 0.5f)).isVisible(CropRect.FULL))
+        assertTrue(start.extendTo(ImagePoint(0.6f, 0.5f)).isVisible(CropRect.FULL))
+        // Inzoomat är samma sträcka en tydlig figur.
+        assertTrue(start.extendTo(ImagePoint(0.501f, 0.5f)).isVisible(CropRect(0.45f, 0.45f, 0.5f, 0.55f)))
+    }
+
+    @Test
+    fun drawingsSurviveStorage() {
+        val drawings = listOf(
+            Drawing(DrawTool.ARROW, -0xE8BC, listOf(ImagePoint(0f, 0.25f), ImagePoint(1f, 0.1234f))),
+            Drawing(DrawTool.PEN, 5, listOf(ImagePoint(0.1f, 0.2f), ImagePoint(0.3f, 0.4f), ImagePoint(0.5f, 0.6f))),
+        )
+        assertEquals(drawings, DrawingCodec.decode(DrawingCodec.encode(drawings)))
+        assertEquals(emptyList<Drawing>(), DrawingCodec.decode(DrawingCodec.encode(emptyList())))
+    }
+
+    @Test
+    fun cropSurvivesStorage() {
+        val crop = CropRect(0.1f, 0.2f, 0.75f, 1f)
+        assertEquals(crop, DrawingCodec.decodeCrop(DrawingCodec.encodeCrop(crop)))
+        assertEquals(null, DrawingCodec.decodeCrop(""))
+        assertEquals(null, DrawingCodec.decodeCrop("5000,0,100,10000"))
+    }
+
+    @Test
+    fun cropCornersStayInsideTheImageAndApart() {
+        val crop = CropRect(0.2f, 0.2f, 0.8f, 0.8f)
+        assertEquals(CropRect(0f, 0.1f, 0.8f, 0.8f), crop.moveCorner(true, true, -0.5f, -0.1f))
+        val small = crop.moveCorner(false, false, -1f, -1f)
+        assertEquals(CropRect.MIN_SIZE, small.width, 0.001f)
+        val moved = crop.moveBy(0.5f, -0.1f)
+        assertEquals(1f, moved.right, 0.001f)
+        assertEquals(0.6f, moved.width, 0.001f)
+        assertEquals(0.1f, moved.top, 0.001f)
+    }
+
+    @Test
+    fun zoomInsideACropShowsPartOfIt() {
+        val visible = CropRect(0.5f, 0f, 1f, 0.5f).visible(Viewport(2f, 0.5f, 0f))
+        assertEquals(0.75f, visible.left, 0.001f)
+        assertEquals(1f, visible.right, 0.001f)
+        assertEquals(0.25f, visible.bottom, 0.001f)
+    }
+
+    @Test
+    fun unreadableDrawingsAreSkipped() {
+        val good = Drawing(DrawTool.LINE, 1, listOf(ImagePoint(0f, 0f), ImagePoint(1f, 1f)))
+        val text = "LASER:1:0,0 1,1\nLINE:x:0,0\nLINE:1:0,a\n" + DrawingCodec.encode(listOf(good))
+        assertEquals(listOf(good), DrawingCodec.decode(text))
     }
 
     @Test

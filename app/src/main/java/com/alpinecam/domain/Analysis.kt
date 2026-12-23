@@ -20,14 +20,84 @@ data class Drawing(val tool: DrawTool, val color: Int, val points: List<ImagePoi
     fun extendTo(p: ImagePoint): Drawing =
         copy(points = if (tool == DrawTool.PEN) points + p else listOf(points.first(), p))
 
-    /** En oavsiktlig nuddning ger ingen figur. */
-    val isVisible: Boolean
-        get() = points.size > 1 && points.any {
-            hypot(it.x - points.first().x, it.y - points.first().y) > MIN_EXTENT
-        }
+    /** Falskt för en oavsiktlig nuddning. [visible] är den del av bilden som visas på skärmen. */
+    fun isVisible(visible: CropRect): Boolean = points.size > 1 && points.any {
+        hypot((it.x - points.first().x) / visible.width, (it.y - points.first().y) / visible.height) > MIN_EXTENT
+    }
 
     private companion object {
+        /** Andel av skärmbilden. */
         const val MIN_EXTENT = 0.01f
+    }
+}
+
+/** En del av stillbilden, 0..1. Ritningarnas koordinater gäller alltid hela bilden, så beskärningen kan ändras. */
+data class CropRect(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    val width: Float get() = right - left
+    val height: Float get() = bottom - top
+
+    /** Den del av bilden som syns när man har zoomat in i det beskurna. */
+    fun visible(v: Viewport) = CropRect(
+        left + v.left * width,
+        top + v.top * height,
+        left + (v.left + 1f / v.scale) * width,
+        top + (v.top + 1f / v.scale) * height,
+    )
+
+    /** Flyttar ett hörn. Rektangeln stannar inom bilden och blir aldrig mindre än [MIN_SIZE]. */
+    fun moveCorner(isLeft: Boolean, isTop: Boolean, dx: Float, dy: Float) = CropRect(
+        if (isLeft) (left + dx).coerceIn(0f, right - MIN_SIZE) else left,
+        if (isTop) (top + dy).coerceIn(0f, bottom - MIN_SIZE) else top,
+        if (isLeft) right else (right + dx).coerceIn(left + MIN_SIZE, 1f),
+        if (isTop) bottom else (bottom + dy).coerceIn(top + MIN_SIZE, 1f),
+    )
+
+    /** Flyttar hela rektangeln inom bilden. */
+    fun moveBy(dx: Float, dy: Float): CropRect {
+        val x = dx.coerceIn(-left, 1f - right)
+        val y = dy.coerceIn(-top, 1f - bottom)
+        return CropRect(left + x, top + y, right + x, bottom + y)
+    }
+
+    companion object {
+        val FULL = CropRect(0f, 0f, 1f, 1f)
+        const val MIN_SIZE = 0.06f
+    }
+}
+
+/** Ritningar som text i databasen: `verktyg:färg:x,y x,y`, en per rad. Koordinaterna är tiotusendelar. */
+object DrawingCodec {
+    private const val UNITS = 10_000f
+
+    fun encode(drawings: List<Drawing>): String = drawings.joinToString("\n") { d ->
+        val points = d.points.joinToString(" ") { "${(it.x * UNITS).roundToInt()},${(it.y * UNITS).roundToInt()}" }
+        "${d.tool.name}:${d.color}:$points"
+    }
+
+    fun encodeCrop(crop: CropRect): String =
+        listOf(crop.left, crop.top, crop.right, crop.bottom).joinToString(",") { (it * UNITS).roundToInt().toString() }
+
+    /** Null, alltså hela bilden, om texten inte går att läsa. */
+    fun decodeCrop(text: String): CropRect? {
+        val n = text.split(",").mapNotNull { it.toIntOrNull() }.map { it / UNITS }
+        if (n.size != 4 || n.any { it !in 0f..1f } || n[2] <= n[0] || n[3] <= n[1]) return null
+        return CropRect(n[0], n[1], n[2], n[3])
+    }
+
+    /** Rader som inte går att läsa hoppas över. */
+    fun decode(text: String): List<Drawing> = text.lines().mapNotNull(::decodeLine)
+
+    private fun decodeLine(line: String): Drawing? {
+        val parts = line.split(":")
+        if (parts.size != 3) return null
+        val tool = DrawTool.entries.firstOrNull { it.name == parts[0] } ?: return null
+        val color = parts[1].toIntOrNull() ?: return null
+        val points = parts[2].split(" ").map { p ->
+            val xy = p.split(",").mapNotNull { it.toIntOrNull() }
+            if (xy.size != 2) return null
+            ImagePoint(xy[0] / UNITS, xy[1] / UNITS)
+        }
+        return Drawing(tool, color, points)
     }
 }
 

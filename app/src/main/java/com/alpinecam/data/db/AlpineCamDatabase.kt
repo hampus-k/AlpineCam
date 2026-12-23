@@ -18,7 +18,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ClipEntity::class,
         AnalysisEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -31,7 +31,7 @@ abstract class AlpineCamDatabase : RoomDatabase() {
     companion object {
         fun build(context: Context): AlpineCamDatabase =
             Room.databaseBuilder(context, AlpineCamDatabase::class.java, "alpinecam.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
 
         /** Version 2: koppling till SSLK Pass och YouTube-länk på klipp. */
@@ -73,6 +73,15 @@ abstract class AlpineCamDatabase : RoomDatabase() {
                         "FOREIGN KEY(`clipId`) REFERENCES `clips`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_analyses_clipId` ON `analyses` (`clipId`)")
+            }
+        }
+
+        /** Version 6: stillbilden utan ritningar och ritningarna var för sig, och beskärning. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `analyses` ADD COLUMN `baseImageFile` TEXT")
+                db.execSQL("ALTER TABLE `analyses` ADD COLUMN `drawings` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `analyses` ADD COLUMN `crop` TEXT NOT NULL DEFAULT ''")
             }
         }
     }

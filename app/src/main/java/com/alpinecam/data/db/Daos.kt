@@ -168,22 +168,17 @@ abstract class AnalysisDao {
     @Query("SELECT DISTINCT a.clipId FROM analyses a JOIN clips c ON c.id = a.clipId WHERE c.sessionId = :sessionId")
     abstract fun observeAnalyzedClipIds(sessionId: Long): Flow<List<Long>>
 
-    @Query("SELECT imageFile FROM analyses WHERE clipId = :clipId AND imageFile IS NOT NULL")
-    abstract suspend fun imagesForClip(clipId: Long): List<String>
+    @Query("SELECT * FROM analyses WHERE clipId = :clipId")
+    abstract suspend fun getForClip(clipId: Long): List<AnalysisEntity>
 
-    @Query(
-        """
-        SELECT a.imageFile FROM analyses a JOIN clips c ON c.id = a.clipId
-        WHERE c.sessionId = :sessionId AND a.imageFile IS NOT NULL
-        """
-    )
-    abstract suspend fun imagesForSession(sessionId: Long): List<String>
+    @Query("SELECT a.* FROM analyses a JOIN clips c ON c.id = a.clipId WHERE c.sessionId = :sessionId")
+    abstract suspend fun getForSession(sessionId: Long): List<AnalysisEntity>
 
     @Insert
     abstract suspend fun insert(analysis: AnalysisEntity): Long
 
-    @Query("UPDATE analyses SET text = :text WHERE id = :id")
-    abstract suspend fun setText(id: Long, text: String)
+    @Update
+    abstract suspend fun update(analysis: AnalysisEntity)
 
     @Query("DELETE FROM analyses WHERE id = :id")
     abstract suspend fun delete(id: Long)

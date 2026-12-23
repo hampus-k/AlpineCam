@@ -5,7 +5,11 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import com.alpinecam.data.db.AlpineCamDatabase
 import com.alpinecam.data.db.AnalysisEntity
+import com.alpinecam.domain.CropRect
+import com.alpinecam.domain.Drawing
+import com.alpinecam.domain.DrawingCodec
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -47,6 +51,17 @@ class AnalysisImages(context: Context) {
     }
 }
 
+/** En ändrad stillbild. */
+class StillChange(
+    /** Ny stillbild utan ritningar, eller null om den gamla är kvar. */
+    val newBase: Bitmap?,
+    /** Den beskurna bilden med ritningarna inbrända, eller null om stillbilden är orörd. */
+    val rendered: Bitmap?,
+    val drawings: List<Drawing>,
+    val crop: CropRect?,
+    val positionMs: Long?,
+)
+
 /** Åkaranalyser: text och stillbilder som hör till ett klipp. */
 class AnalysisRepository(db: AlpineCamDatabase, private val images: AnalysisImages) {
     private val dao = db.analysisDao()
@@ -56,30 +71,42 @@ class AnalysisRepository(db: AlpineCamDatabase, private val images: AnalysisImag
     /** Id på de klipp i passet som har minst en analys. */
     fun observeAnalyzedClipIds(sessionId: Long) = dao.observeAnalyzedClipIds(sessionId)
 
-    suspend fun add(clipId: Long, text: String, image: Bitmap?, positionMs: Long?) {
-        val imageFile = image?.let { images.write(it) }
-        try {
-            dao.insert(
-                AnalysisEntity(
-                    clipId = clipId,
-                    createdAt = System.currentTimeMillis(),
+    /**
+     * Sparar en ny analys ([existing] null) eller ändrar en befintlig. [still] är null när bilden
+     * och ritningarna inte har ändrats.
+     */
+    suspend fun save(clipId: Long, existing: AnalysisEntity?, text: String, still: StillChange?) {
+        val old = existing ?: AnalysisEntity(clipId = clipId, createdAt = System.currentTimeMillis(), text = text)
+        val written = mutableListOf<String>()
+        suspend fun write(bitmap: Bitmap) = images.write(bitmap).also { written += it }
+        val new = try {
+            val changed = if (still == null) {
+                old.copy(text = text)
+            } else {
+                // En analys från databasversion 5 har bara bilden med inbrända ritningar att utgå från.
+                val base = still.newBase?.let { write(it) } ?: old.baseImageFile ?: old.imageFile
+                old.copy(
                     text = text,
-                    imageFile = imageFile,
-                    positionMs = positionMs,
+                    imageFile = still.rendered?.let { write(it) } ?: base,
+                    baseImageFile = base,
+                    drawings = DrawingCodec.encode(still.drawings),
+                    crop = still.crop?.let(DrawingCodec::encodeCrop).orEmpty(),
+                    positionMs = still.positionMs,
                 )
-            )
+            }
+            if (existing == null) dao.insert(changed) else dao.update(changed)
+            changed
         } catch (e: Exception) {
-            // Klippet kan ha raderats under tiden. Lämna ingen bild utan analys.
-            imageFile?.let { images.delete(listOf(it)) }
+            // Klippet kan ha raderats under tiden. Lämna inga bilder utan analys.
+            withContext(NonCancellable) { images.delete(written) }
             throw e
         }
+        images.delete(old.files - new.files)
     }
-
-    suspend fun setText(id: Long, text: String) = dao.setText(id, text)
 
     suspend fun delete(analysis: AnalysisEntity) {
         dao.delete(analysis.id)
-        analysis.imageFile?.let { images.delete(listOf(it)) }
+        images.delete(analysis.files)
     }
 
     suspend fun loadImage(name: String, preview: Boolean): Bitmap? = images.load(name, preview)

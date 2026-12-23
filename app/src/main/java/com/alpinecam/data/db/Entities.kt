@@ -141,11 +141,20 @@ data class AnalysisEntity(
     /** Epoch-millisekunder. */
     val createdAt: Long,
     val text: String,
-    /** Filnamn i appens mapp för analysbilder. Ritningarna är inbrända i bilden. */
+    /** Bilden som visas, med ritningarna inbrända. Filnamn i appens mapp för analysbilder. */
     val imageFile: String? = null,
+    /** Samma stillbild utan ritningar, för redigering. Null för analyser från databasversion 5. */
+    val baseImageFile: String? = null,
+    /** Ritningarna, se [com.alpinecam.domain.DrawingCodec]. */
+    @ColumnInfo(defaultValue = "") val drawings: String = "",
+    /** Beskärningen av stillbilden, se [com.alpinecam.domain.DrawingCodec]. Tom för hela bilden. */
+    @ColumnInfo(defaultValue = "") val crop: String = "",
     /** Var i filmen stillbilden togs. Null för foton och ren text. */
     val positionMs: Long? = null,
-)
+) {
+    /** Analysens filer. Utan ritningar är det samma fil två gånger. */
+    val files: Set<String> get() = setOfNotNull(imageFile, baseImageFile)
+}
 
 /** Ett pass med antal klipp och deltagare, för passlistan. */
 data class SessionWithCounts(

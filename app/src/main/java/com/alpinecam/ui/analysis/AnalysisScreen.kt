@@ -36,7 +36,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Draw
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Pause
@@ -104,7 +106,7 @@ import kotlinx.coroutines.withContext
 private val HeaderHeight = 56.dp
 private val SPEEDS = listOf(1f to "1x", 0.5f to "1/2x", 0.25f to "1/4x")
 
-/** Titta på ett klipp och analysera åkaren med text och stillbilder (AN-01–AN-08). */
+/** Titta på ett klipp och analysera åkaren med text och stillbilder (AN-01–AN-09). */
 @Composable
 fun AnalysisScreen(vm: AnalysisViewModel, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -128,6 +130,14 @@ fun AnalysisScreen(vm: AnalysisViewModel, onBack: () -> Unit) {
             PhotoState.Loading
         }
     }
+
+    // Filmen visas medan man väljer en ny stillbild till en analys som ändras.
+    val picking = vm.draft?.stage == DraftStage.PICK_STILL
+    BackHandler(enabled = picking, onBack = vm::revertDraft)
+    LaunchedEffect(picking) {
+        if (picking) vm.draft?.positionMs?.let { player?.seekTo(it) }
+    }
+    val back: () -> Unit = if (picking) vm::revertDraft else onBack
 
     val takeStill: () -> Unit = {
         if (player != null) {
@@ -189,7 +199,7 @@ fun AnalysisScreen(vm: AnalysisViewModel, onBack: () -> Unit) {
             }
 
             Column(Modifier.align(Alignment.BottomEnd).size(panelWidth, panelHeight)) {
-                if (landscape) Header(state, onBack)
+                if (landscape) Header(state, back)
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -205,21 +215,39 @@ fun AnalysisScreen(vm: AnalysisViewModel, onBack: () -> Unit) {
                         Text(stringResource(R.string.take_still), Modifier.padding(start = 8.dp), maxLines = 1)
                     }
                     OutlinedButton(
-                        onClick = { player?.pause(); vm.writeText() },
+                        onClick = {
+                            if (picking) {
+                                vm.revertDraft()
+                            } else {
+                                player?.pause()
+                                vm.writeText()
+                            }
+                        },
                         enabled = clip != null,
                         contentPadding = padding,
                         modifier = Modifier.weight(1f).heightIn(min = 56.dp),
                     ) {
-                        Icon(Icons.Default.Edit, null)
-                        Text(stringResource(R.string.write_analysis), Modifier.padding(start = 8.dp), maxLines = 1)
+                        Icon(if (picking) Icons.Default.Close else Icons.Default.Edit, null)
+                        Text(
+                            stringResource(if (picking) R.string.cancel else R.string.write_analysis),
+                            Modifier.padding(start = 8.dp),
+                            maxLines = 1,
+                        )
                     }
                 }
-                AnalysisList(vm, clip, state.analyses, onShowPosition = player?.let { it::seekTo })
+                if (picking) {
+                    Text(
+                        stringResource(if (player != null) R.string.pick_still_hint else R.string.pick_still_hint_photo),
+                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    )
+                } else {
+                    AnalysisList(vm, clip, state.analyses, onShowPosition = player?.let { it::seekTo })
+                }
             }
-            if (!landscape) Header(state, onBack)
+            if (!landscape) Header(state, back)
         }
 
-        vm.draft?.let { DraftEditor(vm, it) }
+        vm.draft?.takeIf { !picking }?.let { DraftEditor(vm, it, canPickStill = uri != null) }
     }
 
     vm.error?.let { error ->
@@ -368,7 +396,7 @@ private fun AnalysisList(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(a.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                    IconButton(onClick = { vm.edit(a) }) { Icon(Icons.Default.Edit, stringResource(R.string.edit_text)) }
+                    IconButton(onClick = { vm.edit(a) }) { Icon(Icons.Default.Edit, stringResource(R.string.edit_analysis)) }
                     IconButton(onClick = { confirmDelete = a }) { Icon(Icons.Default.Delete, stringResource(R.string.delete)) }
                 }
                 if (a.positionMs != null && onShowPosition != null) {
@@ -419,7 +447,7 @@ private fun DrawnImage(bitmap: Bitmap, modifier: Modifier) {
 }
 
 @Composable
-private fun ConfirmDialog(title: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+fun ConfirmDialog(title: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -430,40 +458,59 @@ private fun ConfirmDialog(title: String, action: String, onDismiss: () -> Unit, 
     )
 }
 
-/** Ny eller ändrad analys: först ritvyn om det finns en ny stillbild, sedan texten. */
+/** Ny eller ändrad analys: ritvyn eller texten. En ny stillbild börjar i ritvyn. */
 @Composable
-private fun DraftEditor(vm: AnalysisViewModel, draft: AnalysisDraft) {
-    var confirmDiscard by remember { mutableStateOf(false) }
-    val close = { if (draft.hasChanges) confirmDiscard = true else vm.discardDraft() }
+private fun DraftEditor(vm: AnalysisViewModel, draft: AnalysisDraft, canPickStill: Boolean) {
+    // Vad som händer om användaren bekräftar att ändringarna ska kastas.
+    var onDiscard by remember { mutableStateOf<(() -> Unit)?>(null) }
 
     Surface(Modifier.fillMaxSize()) {
-        if (draft.drawing && draft.image != null) {
+        if (draft.stage == DraftStage.DRAW && draft.image != null) {
+            val previous = draft.previous
+            val close = {
+                if (previous == null) {
+                    if (draft.hasChanges) onDiscard = vm::discardDraft else vm.discardDraft()
+                } else {
+                    val touched = if (draft.image === previous.image) {
+                        draft.drawings != previous.drawings || draft.crop != previous.crop
+                    } else {
+                        draft.drawings.isNotEmpty() || draft.crop != null
+                    }
+                    if (touched) onDiscard = vm::revertDraft else vm.revertDraft()
+                }
+            }
             BackHandler(onBack = close)
             DrawScreen(
                 image = draft.image,
                 drawings = draft.drawings,
+                crop = draft.crop,
                 onChange = { change -> vm.updateDraft { it.copy(drawings = change(it.drawings)) } },
+                onCrop = { crop -> vm.updateDraft { it.copy(crop = crop) } },
                 onClose = close,
-                onDone = { vm.updateDraft { it.copy(drawing = false) } },
+                onDone = { vm.updateDraft { it.copy(stage = DraftStage.TEXT, previous = null) } },
             )
         } else {
-            val back = { if (draft.image != null) vm.updateDraft { it.copy(drawing = true) } else close() }
+            val back = {
+                when {
+                    draft.existing == null && draft.image != null -> vm.updateDraft { it.copy(stage = DraftStage.DRAW) }
+                    draft.hasChanges -> onDiscard = vm::discardDraft
+                    else -> vm.discardDraft()
+                }
+            }
             BackHandler(onBack = back)
-            TextEditor(vm, draft, back)
+            TextEditor(vm, draft, canPickStill, back)
         }
     }
 
-    if (confirmDiscard) {
-        ConfirmDialog(stringResource(R.string.discard_title), stringResource(R.string.discard), { confirmDiscard = false }) {
-            vm.discardDraft()
-        }
+    onDiscard?.let { discard ->
+        ConfirmDialog(stringResource(R.string.discard_title), stringResource(R.string.discard), { onDiscard = null }, discard)
     }
 }
 
 @Composable
-private fun TextEditor(vm: AnalysisViewModel, draft: AnalysisDraft, onBack: () -> Unit) {
-    val preview by produceState<Bitmap?>(null, draft.image, draft.drawings) {
-        value = draft.image?.let { withContext(Dispatchers.Default) { renderDrawings(it, draft.drawings) } }
+private fun TextEditor(vm: AnalysisViewModel, draft: AnalysisDraft, canPickStill: Boolean, onBack: () -> Unit) {
+    val preview by produceState<Bitmap?>(null, draft.image, draft.drawings, draft.crop) {
+        value = draft.image?.let { withContext(Dispatchers.Default) { renderDrawings(it, draft.drawings, draft.crop) } }
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -487,13 +534,25 @@ private fun TextEditor(vm: AnalysisViewModel, draft: AnalysisDraft, onBack: () -
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth(),
             )
-            val existingFile = draft.existing?.imageFile
-            val bmp = preview
-            if (existingFile != null) {
-                AnalysisImage(vm, existingFile, preview = true, Modifier.fillMaxWidth())
-            } else if (bmp != null) {
-                DrawnImage(bmp, Modifier.fillMaxWidth())
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val buttonModifier = Modifier.weight(1f).heightIn(min = 56.dp)
+                val padding = PaddingValues(horizontal = 8.dp)
+                if (draft.image != null) {
+                    OutlinedButton(vm::draw, buttonModifier, enabled = !vm.saving, contentPadding = padding) {
+                        Icon(Icons.Default.Draw, null)
+                        Text(stringResource(R.string.draw), Modifier.padding(start = 8.dp), maxLines = 1)
+                    }
+                }
+                OutlinedButton(vm::pickStill, buttonModifier, enabled = canPickStill && !vm.saving, contentPadding = padding) {
+                    Icon(Icons.Default.PhotoCamera, null)
+                    Text(
+                        stringResource(if (draft.image != null) R.string.change_still else R.string.add_still),
+                        Modifier.padding(start = 8.dp),
+                        maxLines = 1,
+                    )
+                }
             }
+            preview?.let { DrawnImage(it, Modifier.fillMaxWidth()) }
         }
     }
 }

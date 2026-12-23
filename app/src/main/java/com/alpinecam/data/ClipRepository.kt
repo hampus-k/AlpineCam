@@ -68,7 +68,7 @@ class ClipRepository(
     suspend fun discard(clipId: Long) {
         val clip = dao.get(clipId) ?: return
         clip.uri?.let { storage.delete(Uri.parse(it)) }
-        val images = analysisDao.imagesForClip(clipId)
+        val images = analysisDao.getForClip(clipId).flatMap { it.files }
         dao.delete(clipId)
         analysisImages.delete(images)
     }

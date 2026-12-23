@@ -83,7 +83,7 @@ class SessionRepository(
                 clip.uri?.let { storage.delete(Uri.parse(it)) }
             }
         }
-        val images = analysisDao.imagesForSession(sessionId)
+        val images = analysisDao.getForSession(sessionId).flatMap { it.files }
         dao.delete(sessionId)
         analysisImages.delete(images)
     }

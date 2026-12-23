@@ -37,7 +37,7 @@ Datamodellen har sex tabeller i en lokal databas, och databasen är den enda san
 | Pass | Datum, plats, disciplin (SL, GS, SG, fri åkning, övrigt), anteckning, status (planerat, pågår, avslutat) | Har många deltagare och klipp |
 | Deltagare | Startordning i passet | Kopplar en åkare till ett pass |
 | Klipp | Typ (video/foto), starttid, längd, filens URI, åknummer, anteckning, status (spelar in, klar, saknas), YouTube-id och länk samt SSLK-film-id (version 3) | Hör till ett pass och högst en åkare |
-| Analys | Text, stillbild med ritningar (valfri), position i filmen, tidpunkt (databasversion 5) | Hör till ett klipp, som kan ha flera |
+| Analys | Text, stillbild utan och med ritningar (valfri), ritningarna, beskärning, position i filmen, tidpunkt (databasversion 6) | Hör till ett klipp, som kan ha flera |
 
 Ett klipp utan åkare är tillåtet (“okänd åkare”) och kan taggas om i efterhand. Åknumret räknas upp per åkare och pass: Annas tredje åk i passet blir åk 3.
 
@@ -108,11 +108,12 @@ Tränaren kan titta på passets klipp direkt i telefonen, under eller efter pass
 | AN-01 | Spela upp klippet i appen, pausa, dra i tidslinjen, stega en bild framåt eller bakåt och spela i 1/2 och 1/4 hastighet. | Ska |
 | AN-02 | Zooma in på åkaren med nypgest, upp till 8 gånger. | Ska |
 | AN-03 | Ta en stillbild av det som syns, i filmens upplösning (högst 1920 bildpunkter på längsta sidan). | Ska |
-| AN-04 | Rita på stillbilden: linje, pil, ring och penna i fyra färger, med ångra. Figurerna har en mörk kant så att de syns mot snö. | Ska |
+| AN-04 | Rita på stillbilden: linje, pil, ring och penna i fyra färger, med ångra. Figurerna har en mörk kant så att de syns mot snö. Ett finger ritar, två fingrar zoomar och flyttar bilden. | Ska |
 | AN-05 | Skriva en kort text, med eller utan stillbild. Ett klipp kan ha flera analyser. När en ny analys har sparats stängs klippet och klipplistan visas. | Ska |
-| AN-06 | Ändra texten eller radera en analys. Ritningarna är en del av bilden och kan inte ändras efter att den sparats. | Ska |
+| AN-06 | Ändra en sparad analys: texten, ritningarna (rita mer, ångra, rensa), beskärningen och stillbilden, som kan bytas mot en annan från samma klipp. En analys kan också raderas. | Ska |
 | AN-07 | Analysera ett foto på samma sätt som en film. | Ska |
 | AN-08 | Visa i klipplistan vilka klipp som har en analys, och hoppa från en analys till rätt ställe i filmen. | Bör |
+| AN-09 | Beskära stillbilden med en rektangel. Hela stillbilden sparas, så beskärningen går att ändra eller ta bort i efterhand. | Ska |
 
 Stillbilderna ligger i appens egen mapp och syns inte i Galleriet. De raderas tillsammans med klippet eller passet, och försvinner om appen avinstalleras, precis som resten av databasen.
 
