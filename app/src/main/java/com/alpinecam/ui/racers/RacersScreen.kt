@@ -69,6 +69,7 @@ import com.alpinecam.R
 import com.alpinecam.data.RacerRepository
 import com.alpinecam.data.db.GroupEntity
 import com.alpinecam.data.db.RacerEntity
+import com.alpinecam.data.db.listName
 import com.alpinecam.data.db.fromSslk
 import com.alpinecam.data.db.fullName
 import com.alpinecam.data.sslk.SslkRepository
@@ -251,7 +252,7 @@ private fun RacerList(state: RacersUiState, vm: RacersViewModel, onEdit: (RacerR
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            "${row.racer.lastName}, ${row.racer.firstName}",
+                            row.racer.listName,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                         )

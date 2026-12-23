@@ -28,6 +28,9 @@ val RacerEntity.fromSslk: Boolean get() = sslkId != null
 
 val RacerEntity.fullName: String get() = "$firstName $lastName".trim()
 
+/** "Efternamn, Förnamn" för listor. Utan efternamn (eller förnamn) visas bara det namn som finns. */
+val RacerEntity.listName: String get() = listOf(lastName, firstName).filter { it.isNotBlank() }.joinToString(", ")
+
 @Entity(tableName = "ski_groups")
 data class GroupEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
