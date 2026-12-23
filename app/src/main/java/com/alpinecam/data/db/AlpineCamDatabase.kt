@@ -17,7 +17,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ParticipantEntity::class,
         ClipEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -29,7 +29,7 @@ abstract class AlpineCamDatabase : RoomDatabase() {
     companion object {
         fun build(context: Context): AlpineCamDatabase =
             Room.databaseBuilder(context, AlpineCamDatabase::class.java, "alpinecam.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
                 .build()
 
         /** Version 2: koppling till SSLK Pass och YouTube-länk på klipp. */
@@ -49,6 +49,15 @@ abstract class AlpineCamDatabase : RoomDatabase() {
         val MIGRATION_2_3 = object : Migration(2, 3) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `clips` ADD COLUMN `youtubeUploadUri` TEXT")
+            }
+        }
+
+        /** Version 4: kommande pass hämtas från SSLK Pass. */
+        val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `sessions` ADD COLUMN `startTime` TEXT")
+                db.execSQL("ALTER TABLE `sessions` ADD COLUMN `sslkImported` INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("ALTER TABLE `sessions` ADD COLUMN `participantsEdited` INTEGER NOT NULL DEFAULT 0")
             }
         }
     }

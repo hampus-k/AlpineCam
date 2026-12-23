@@ -80,7 +80,7 @@ fun SessionEditScreen(vm: SessionEditViewModel, onBack: () -> Unit, onSaved: (Lo
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                OutlinedButton(onClick = { showDatePicker = true }, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
+                OutlinedButton(onClick = { showDatePicker = true }, enabled = !s.managedBySslk, modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)) {
                     Icon(Icons.Default.CalendarMonth, null)
                     Text(formatDate(s.date), Modifier.padding(start = 8.dp))
                 }
@@ -88,6 +88,12 @@ fun SessionEditScreen(vm: SessionEditViewModel, onBack: () -> Unit, onSaved: (Lo
             item {
                 OutlinedTextField(
                     s.location, vm::setLocation,
+                    enabled = !s.managedBySslk,
+                    supportingText = if (s.managedBySslk) {
+                        { Text(stringResource(R.string.sslk_session_readonly)) }
+                    } else {
+                        null
+                    },
                     label = { Text(stringResource(R.string.location)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),

@@ -27,7 +27,7 @@ class AppContainer(context: Context) {
     val racers = RacerRepository(database)
     val sessions = SessionRepository(database, storage)
     val clips = ClipRepository(database, storage)
-    val sslk = SslkRepository(database, SslkStore(appContext))
+    val sslk = SslkRepository(database, SslkStore(appContext), sessions)
     val youtube = YouTubeRepository(appContext, database, storage, YouTubeStore(appContext))
     val volumeKeys = VolumeKeys()
 }

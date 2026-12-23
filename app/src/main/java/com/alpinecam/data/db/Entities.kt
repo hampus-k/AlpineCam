@@ -63,7 +63,16 @@ data class SessionEntity(
     val sslkSessionId: String? = null,
     /** Rubrik på det kopplade SSLK-passet, för visning. */
     val sslkSessionTitle: String? = null,
+    /** Starttid "HH:MM" från SSLK Pass. Null för pass som skapats i appen. */
+    val startTime: String? = null,
+    /** Passet hämtades från SSLK Pass (SP-09) och följer ändringar där tills det används. */
+    @ColumnInfo(defaultValue = "0") val sslkImported: Boolean = false,
+    /** Tränaren har ändrat deltagarna i ett hämtat pass. Synken rör dem då inte längre (SP-10). */
+    @ColumnInfo(defaultValue = "0") val participantsEdited: Boolean = false,
 )
+
+/** Datum och plats styrs av SSLK Pass så länge ett hämtat pass bara är planerat. */
+val SessionEntity.managedBySslk: Boolean get() = sslkImported && status == SessionStatus.PLANNED
 
 @Entity(
     tableName = "participants",

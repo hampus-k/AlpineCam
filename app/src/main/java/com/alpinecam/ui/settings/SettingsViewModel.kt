@@ -8,7 +8,7 @@ import com.alpinecam.camera.CameraCapabilities
 import com.alpinecam.camera.CameraController
 import com.alpinecam.data.VideoResolution
 import com.alpinecam.data.VideoSettings
-import com.alpinecam.data.sslk.RiderSyncResult
+import com.alpinecam.data.sslk.SslkSyncResult
 import com.alpinecam.data.sslk.SslkAccount
 import com.alpinecam.data.youtube.YouTubeAuth
 import com.alpinecam.data.youtube.YouTubeAuthResult
@@ -16,6 +16,7 @@ import com.alpinecam.data.youtube.YouTubeSettings
 import android.app.PendingIntent
 import android.content.Intent
 import com.alpinecam.ui.common.sslkErrorMessage
+import com.alpinecam.ui.common.sslkSyncMessage
 import com.alpinecam.ui.racers.UiMessage
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -55,7 +56,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun sslkLogin(url: String, username: String, password: String) = sslkCall { container.sslk.login(url, username, password) }
 
-    fun sslkSync() = sslkCall { container.sslk.syncRiders() }
+    fun sslkSync() = sslkCall { container.sslk.sync() }
 
     fun sslkLogout() = container.sslk.logout()
 
@@ -88,13 +89,12 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     fun setYoutubeWifiOnly(wifiOnly: Boolean) = container.youtube.store.setWifiOnly(wifiOnly)
 
-    private fun sslkCall(block: suspend () -> RiderSyncResult) {
+    private fun sslkCall(block: suspend () -> SslkSyncResult) {
         if (_busy.value) return
         viewModelScope.launch {
             _busy.value = true
             _message.value = try {
-                val r = block()
-                UiMessage(R.string.sslk_sync_done, listOf(r.created, r.updated, r.archived))
+                sslkSyncMessage(block())
             } catch (e: Exception) {
                 sslkErrorMessage(e)
             } finally {

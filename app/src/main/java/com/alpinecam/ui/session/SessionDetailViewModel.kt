@@ -193,6 +193,7 @@ class SessionDetailViewModel(private val container: AppContainer, private val se
 
     fun deleteSession(deleteFiles: Boolean) {
         viewModelScope.launch {
+            container.sslk.dismissSession(sessionId)
             container.sessions.delete(sessionId, deleteFiles)
             _deleted.value = true
         }

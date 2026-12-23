@@ -63,7 +63,13 @@ class SslkStore(context: Context) {
         _account.value = load()
     }
 
+    /** SSLK-id för hämtade pass som tränaren har raderat i appen och som inte ska hämtas igen. */
+    var dismissedSessions: Set<String>
+        get() = prefs.getStringSet(KEY_DISMISSED, null)?.toSet().orEmpty()
+        set(value) = prefs.edit().putStringSet(KEY_DISMISSED, value).apply()
+
     private companion object {
+        const val KEY_DISMISSED = "dismissed_sessions"
         const val KEY_URL = "base_url"
         const val KEY_USER = "username"
         const val KEY_TOKEN = "token"

@@ -76,7 +76,7 @@ class RacersViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             sslkBusy.value = true
             _message.value = try {
-                val r = container.sslk.syncRiders()
+                val r = container.sslk.sync().riders
                 UiMessage(R.string.sslk_sync_done, listOf(r.created, r.updated, r.archived))
             } catch (e: Exception) {
                 sslkErrorMessage(e)
