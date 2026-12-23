@@ -75,7 +75,7 @@ fun ZoomWheel(
     }
     val ticks = remember(min, max) { ZoomScale.ticks(min, max) }
     val measurer = rememberTextMeasurer()
-    val strength = if (dragging) 1f else 0.7f
+    val strength = if (dragging) 1f else 0.9f
 
     val value: @Composable () -> Unit = {
         Text(
@@ -85,7 +85,7 @@ fun ZoomWheel(
             fontWeight = FontWeight.Bold,
             modifier = Modifier
                 .clip(RoundedCornerShape(14.dp))
-                .background(Color.Black.copy(alpha = if (dragging) 0.5f else 0.3f))
+                .background(Color.Black.copy(alpha = if (dragging) 0.6f else 0.45f))
                 .padding(horizontal = 10.dp, vertical = 3.dp),
         )
     }
@@ -112,7 +112,7 @@ fun ZoomWheel(
                 if (vertical) center + Offset(-cos(angle) * radius, sin(angle) * radius)
                 else center + Offset(sin(angle) * radius, -cos(angle) * radius)
 
-            drawCircle(Color.Black.copy(alpha = if (dragging) 0.4f else 0.22f), radiusPx, center)
+            drawCircle(Color.Black.copy(alpha = if (dragging) 0.5f else 0.35f), radiusPx, center)
             drawCircle(Color.White.copy(alpha = 0.5f * strength), radiusPx, center, style = Stroke(1.5.dp.toPx()))
 
             val visible = (PI / 4).toFloat()
@@ -120,7 +120,7 @@ fun ZoomWheel(
                 val angle = ZoomScale.doublings(ratio, tick.ratio) * RADIANS_PER_DOUBLING
                 if (abs(angle) > visible) return@forEach
                 // Tonas ut mot kanterna.
-                val color = Color.White.copy(alpha = strength * (1f - 0.75f * abs(angle) / visible))
+                val color = Color.White.copy(alpha = strength * (1f - 0.6f * abs(angle) / visible))
                 val length = if (tick.major) 18.dp.toPx() else 10.dp.toPx()
                 drawLine(
                     color,
@@ -128,7 +128,7 @@ fun ZoomWheel(
                     at(angle, radiusPx - 3.dp.toPx() - length),
                     strokeWidth = if (tick.major) 2.5.dp.toPx() else 1.5.dp.toPx(),
                 )
-                if (tick.major) {
+                if (tick.major && abs(angle) < 0.8f * visible) { // Hela siffran ska få plats.
                     val text = measurer.measure(
                         ZoomScale.label(tick.ratio).removeSuffix("x"),
                         TextStyle(color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold),
