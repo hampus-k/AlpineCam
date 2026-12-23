@@ -102,7 +102,7 @@
     <string name="retag_title">Vem är på klippet?</string>
     <string name="selected_count">%1$d markerade</string>
     <string name="delete_clips_title">Radera %1$d klipp?</string>
-    <string name="delete_clips_text">Filerna och analyserna av dem tas bort från telefonen.</string>
+    <string name="delete_clips_text">Filerna och analyserna av dem tas bort från telefonen. Det som är publicerat i SSLK Pass ligger kvar där.</string>
     <string name="unknown_racer">Okänd åkare</string>
 
     <string name="open_externally">Öppna i annan app</string>
@@ -205,7 +205,7 @@
     <string name="sslk_unlink_session">Inget SSLK-pass</string>
     <string name="sslk_publish">Publicera i SSLK Pass (%1$d)</string>
     <string name="sslk_publish_none">Inget nytt att publicera</string>
-    <string name="sslk_publish_hint">Klipp på SSLK-åkare med YouTube-länk publiceras. %1$d klipp på SSLK-åkare saknar länk.</string>
+    <string name="sslk_publish_hint">Klipp på SSLK-åkare med YouTube-länk publiceras. Analyserna följer med. %1$d klipp på SSLK-åkare saknar länk.</string>
     <string name="sslk_publish_waiting">Väntar på nät för att publicera …</string>
     <string name="sslk_publish_running">Publicerar …</string>
     <string name="sslk_publish_done">Publicerat: %1$d nya, %2$d uppdaterade, %3$d borttagna.</string>

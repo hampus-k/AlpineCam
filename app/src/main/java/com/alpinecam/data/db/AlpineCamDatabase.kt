@@ -17,8 +17,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         ParticipantEntity::class,
         ClipEntity::class,
         AnalysisEntity::class,
+        SslkDeletionEntity::class,
     ],
-    version = 6,
+    version = 7,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -31,7 +32,7 @@ abstract class AlpineCamDatabase : RoomDatabase() {
     companion object {
         fun build(context: Context): AlpineCamDatabase =
             Room.databaseBuilder(context, AlpineCamDatabase::class.java, "alpinecam.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                 .build()
 
         /** Version 2: koppling till SSLK Pass och YouTube-länk på klipp. */
@@ -82,6 +83,18 @@ abstract class AlpineCamDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `analyses` ADD COLUMN `baseImageFile` TEXT")
                 db.execSQL("ALTER TABLE `analyses` ADD COLUMN `drawings` TEXT NOT NULL DEFAULT ''")
                 db.execSQL("ALTER TABLE `analyses` ADD COLUMN `crop` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        /** Version 7: analyser publiceras i SSLK Pass. */
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `analyses` ADD COLUMN `sslkId` TEXT")
+                db.execSQL("ALTER TABLE `analyses` ADD COLUMN `sslkSent` TEXT")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `sslk_deletions` (`sslkId` TEXT NOT NULL, " +
+                        "`sessionId` INTEGER NOT NULL, PRIMARY KEY(`sslkId`))"
+                )
             }
         }
     }

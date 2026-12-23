@@ -101,7 +101,7 @@ Kameran är alltid igång under passet, och tränaren byter åkare direkt i kame
 
 ## Krav: åkaranalys
 
-Tränaren kan titta på passets klipp direkt i telefonen, under eller efter passet, och spara en kort analys på klippet. Allt fungerar utan nät. Analysen stannar i telefonen.
+Tränaren kan titta på passets klipp direkt i telefonen, under eller efter passet, och spara en kort analys på klippet. Allt fungerar utan nät. Analysen stannar i telefonen tills passet publiceras i SSLK Pass (SP-13).
 
 | ID | Krav | Prio |
 | --- | --- | --- |
@@ -109,7 +109,7 @@ Tränaren kan titta på passets klipp direkt i telefonen, under eller efter pass
 | AN-02 | Zooma in på åkaren med nypgest, upp till 8 gånger. | Ska |
 | AN-03 | Ta en stillbild av det som syns, i filmens upplösning (högst 1920 bildpunkter på längsta sidan). | Ska |
 | AN-04 | Rita på stillbilden: linje, pil, ring och penna i fyra färger, med ångra. Figurerna har en mörk kant så att de syns mot snö. Ett finger ritar, två fingrar zoomar och flyttar bilden. | Ska |
-| AN-05 | Skriva en kort text, med eller utan stillbild. Ett klipp kan ha flera analyser. När en ny analys har sparats stängs klippet och klipplistan visas. | Ska |
+| AN-05 | Skriva en kort text, högst 1 000 tecken, med eller utan stillbild. Ett klipp kan ha flera analyser. När en ny analys har sparats stängs klippet och klipplistan visas. | Ska |
 | AN-06 | Ändra en sparad analys: texten, ritningarna (rita mer, ångra, rensa), beskärningen och stillbilden, som kan bytas mot en annan från samma klipp. En analys kan också raderas. | Ska |
 | AN-07 | Analysera ett foto på samma sätt som en film. | Ska |
 | AN-08 | Visa i klipplistan vilka klipp som har en analys, och hoppa från en analys till rätt ställe i filmen. | Bör |
@@ -191,7 +191,7 @@ Villkor från Google:
 
 Tränaren kan publicera passets YouTube-länkar i SSLK Pass, så att åkarna ser sina filmer där under "Mina filmer". Kopplingen är valfri: utan SSLK-inloggning fungerar appen som i MVP, med åkare som läggs upp i telefonen.
 
-[SSLK Pass](https://github.com/hampus-k/sslk-training-planner) har redan åkare, pass och filmer som olistade YouTube-länkar. Kopplingen använder dess befintliga API och kräver ingen ändring i SSLK Pass.
+[SSLK Pass](https://github.com/hampus-k/sslk-training-planner) har redan åkare, pass och filmer som olistade YouTube-länkar. Appen heter numera SSLK Coachen. Kopplingen använder dess API. Analyserna (SP-13) kräver en version där en åkaranalys kan höra till en film.
 
 | ID | Krav | Prio |
 | --- | --- | --- |
@@ -207,6 +207,8 @@ Tränaren kan publicera passets YouTube-länkar i SSLK Pass, så att åkarna ser
 | SP-10 | Ett hämtat pass följer ändringar i SSLK Pass tills det startas i appen. Datum och plats ändras bara i SSLK Pass. Disciplin och anteckning ändras i appen, liksom deltagarna; har tränaren ändrat dem rör synken dem inte. | Ska |
 | SP-11 | Ett hämtat pass utan klipp som aldrig startats tas bort när det ställs in i SSLK Pass eller dagen har passerat. Pass med klipp tas aldrig bort av synken. Ett pass som tränaren raderar i appen hämtas inte igen. | Ska |
 | SP-12 | Synken körs i bakgrunden ungefär var åttonde timme, när startsidan visas (högst en gång per kvart) och med en knapp på startsidan. | Ska |
+| SP-13 | Klippets analyser publiceras tillsammans med filmen (`POST`/`PUT /api/analyses`) och visas under den för åkaren: text och stillbild med ritningarna inbrända, högst 600 kB. Analyser av klipp utan film i SSLK Pass publiceras inte. | Ska |
+| SP-14 | Ändras eller raderas en publicerad analys, eller taggas klippet om, följer analysen i SSLK Pass med vid nästa publicering. Synken är enkelriktad: ändringar i SSLK Pass kan skrivas över. Raderas klippet eller passet i appen ligger film och analyser kvar i SSLK Pass. | Ska |
 
 I SSLK Pass har en åkare exakt en grupp (U8–U16), medan en åkare i AlpineCam kan vara med i flera. En SSLK-åkare får sin SSLK-grupp i appen.
 

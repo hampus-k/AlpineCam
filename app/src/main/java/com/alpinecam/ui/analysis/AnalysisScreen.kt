@@ -595,7 +595,8 @@ private fun TextEditor(vm: AnalysisViewModel, draft: AnalysisDraft, canPickStill
             // Texten först, så att fältet syns ovanför tangentbordet även i liggande läge.
             OutlinedTextField(
                 value = draft.text,
-                onValueChange = { text -> vm.updateDraft { it.copy(text = text) } },
+                // En äldre text som redan är längre får vara kvar, men inte växa.
+                onValueChange = { text -> vm.updateDraft { it.copy(text = text.take(maxOf(MAX_TEXT, it.text.length))) } },
                 label = { Text(stringResource(R.string.analysis_text)) },
                 minLines = 3,
                 modifier = Modifier.fillMaxWidth(),
@@ -622,3 +623,6 @@ private fun TextEditor(vm: AnalysisViewModel, draft: AnalysisDraft, canPickStill
         }
     }
 }
+
+/** Längsta kommentaren SSLK Pass tar emot. */
+private const val MAX_TEXT = 1000

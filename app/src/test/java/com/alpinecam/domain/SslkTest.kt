@@ -79,6 +79,27 @@ class SslkTest {
     }
 
     @Test
+    fun analysisActions() {
+        val a = SslkAnalysis("v", "r", "s", LocalDate.parse("2026-12-23"), "Bra", "1.jpg")
+        assertEquals(SslkAction.CREATE, SslkPublish.analysisAction(a, null, null))
+        assertEquals(SslkAction.NONE, SslkPublish.analysisAction(a, "a", a.fingerprint))
+        for (changed in listOf(a.copy(videoId = "v2"), a.copy(riderId = "r2"), a.copy(sessionId = null), a.copy(note = "Ny"), a.copy(imageFile = "2.jpg"))) {
+            assertEquals(SslkAction.UPDATE, SslkPublish.analysisAction(changed, "a", a.fingerprint))
+        }
+        // Klippet har fått en lokal åkare eller tappat sin YouTube-länk.
+        assertEquals(SslkAction.DELETE, SslkPublish.analysisAction(null, "a", a.fingerprint))
+        assertEquals(SslkAction.NONE, SslkPublish.analysisAction(null, null, null))
+    }
+
+    @Test
+    fun findsVideoAgain() {
+        val videos = listOf(SslkVideo("1", "yt", listOf("a")), SslkVideo("2", "yt", listOf("b")))
+        assertEquals("2", SslkPublish.findVideo(videos, "2", "yt", "a"))
+        assertEquals("1", SslkPublish.findVideo(videos, "borttagen", "yt", "a"))
+        assertEquals(null, SslkPublish.findVideo(videos, "borttagen", "yt", "c"))
+    }
+
+    @Test
     fun parsesYouTubeLinks() {
         val id = "dQw4w9WgXcQ"
         listOf(

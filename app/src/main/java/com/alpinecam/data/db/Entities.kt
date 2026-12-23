@@ -151,10 +151,22 @@ data class AnalysisEntity(
     @ColumnInfo(defaultValue = "") val crop: String = "",
     /** Var i filmen stillbilden togs. Null för foton och ren text. */
     val positionMs: Long? = null,
+    /** Analysens id i SSLK Pass när den är publicerad där (SP-13). */
+    val sslkId: String? = null,
+    /** Fingeravtryck av det som skickades senast, se [com.alpinecam.domain.SslkAnalysis]. */
+    val sslkSent: String? = null,
 ) {
     /** Analysens filer. Utan ritningar är det samma fil två gånger. */
     val files: Set<String> get() = setOfNotNull(imageFile, baseImageFile)
 }
+
+/** En publicerad analys som har raderats i appen men ännu inte i SSLK Pass (SP-14). */
+@Entity(tableName = "sslk_deletions")
+data class SslkDeletionEntity(
+    @PrimaryKey val sslkId: String,
+    /** Passet i appen, så att det syns där att något återstår att publicera. */
+    val sessionId: Long,
+)
 
 /** Ett pass med antal klipp och deltagare, för passlistan. */
 data class SessionWithCounts(

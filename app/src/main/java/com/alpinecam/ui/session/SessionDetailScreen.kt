@@ -421,7 +421,7 @@ private fun ClipList(
                             if (clip.id in analyzedClips) stringResource(R.string.analysis_badge) else null,
                             if (clip.youtubeId != null) stringResource(R.string.youtube_badge) else null,
                             when {
-                                clip.sslkVideoId != null && clip.sslkNeedsUpdate -> stringResource(R.string.sslk_needs_update)
+                                clip.sslkVideoId != null && (clip.sslkNeedsUpdate || clip.id in state.sslkPendingAnalyses) -> stringResource(R.string.sslk_needs_update)
                                 clip.sslkVideoId != null -> stringResource(R.string.sslk_published)
                                 else -> null
                             },

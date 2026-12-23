@@ -29,7 +29,7 @@ class AppContainer(context: Context) {
     val sessions = SessionRepository(database, storage, analysisImages)
     val clips = ClipRepository(database, storage, analysisImages)
     val analyses = AnalysisRepository(database, analysisImages)
-    val sslk = SslkRepository(database, SslkStore(appContext), sessions)
+    val sslk = SslkRepository(database, SslkStore(appContext), sessions, analysisImages)
     val youtube = YouTubeRepository(appContext, database, storage, YouTubeStore(appContext))
     val volumeKeys = VolumeKeys()
 }
