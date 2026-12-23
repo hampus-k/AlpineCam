@@ -92,6 +92,9 @@ abstract class SessionDao {
     @Query("SELECT * FROM sessions WHERE id = :id")
     abstract suspend fun get(id: Long): SessionEntity?
 
+    @Query("SELECT id FROM sessions")
+    abstract suspend fun getIds(): List<Long>
+
     @Query("SELECT * FROM sessions WHERE sslkSessionId IS NOT NULL")
     abstract suspend fun getSslkLinked(): List<SessionEntity>
 

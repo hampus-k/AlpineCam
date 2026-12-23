@@ -13,6 +13,7 @@ class AlpineCamApp : Application() {
         container = AppContainer(this)
         // Rädda eller städa bort klipp som avbröts av en krasch.
         container.appScope.launch { container.clips.recoverInterrupted() }
+        container.appScope.launch { container.youtube.followNetworkSetting() }
         // Åkare och kommande pass från SSLK Pass (SP-02, SP-12). Startsidan synkar dessutom när den visas.
         SslkSyncWorker.schedule(this)
     }

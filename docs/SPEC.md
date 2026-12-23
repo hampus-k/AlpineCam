@@ -177,7 +177,7 @@ Tränaren kan välja att ladda upp passets klipp till sitt eget YouTube-konto so
 
 1. Tränaren loggar in med sitt vanliga Google-konto i inställningarna (OAuth, behörigheten `youtube.upload`).
 2. Efter passet trycker tränaren på “Synka till YouTube” i passet.
-3. Klippen laddas upp i bakgrunden med WorkManager och resumable upload, som standard bara på wifi. En avbruten uppladdning fortsätter där den slutade.
+3. Klippen laddas upp i bakgrunden med WorkManager och resumable upload, som standard bara på wifi. Ändras wifi-inställningen gäller den även det som redan är köat. En avbruten uppladdning fortsätter där den slutade.
 4. Varje video laddas upp som olistad. Titel och beskrivning fylls i från åkare, pass och åknummer, t.ex. “Svensson Anna – SL 2026-12-18 – åk 3”.
 5. Videons id och länk sparas på klippet i databasen. Klipplistan visar vilka klipp som är uppladdade, och länken kan kopieras eller delas.
 

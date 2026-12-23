@@ -232,6 +232,7 @@
     <string name="youtube_not_connected">Logga in på YouTube under Inställningar för att synka klippen.</string>
     <string name="youtube_waiting_wifi">Väntar på wifi för att ladda upp …</string>
     <string name="youtube_waiting">Väntar på nät för att ladda upp …</string>
+    <string name="youtube_retrying">Uppladdningen misslyckades: %1$s. Den försöker igen om en stund.</string>
     <string name="youtube_sync_starting">Förbereder uppladdning …</string>
     <string name="youtube_sync_progress">Klipp %1$d av %2$d, %3$d %%</string>
     <string name="youtube_sync_done">Uppladdat till YouTube: %1$d klipp.</string>

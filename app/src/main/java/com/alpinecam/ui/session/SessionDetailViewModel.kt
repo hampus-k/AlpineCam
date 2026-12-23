@@ -48,7 +48,6 @@ data class SessionDetailState(
     val sslkMissingYoutube: Int = 0,
     val publishStatus: PublishStatus = PublishStatus.Idle,
     val youtubeConnected: Boolean = false,
-    val youtubeWifiOnly: Boolean = true,
     /** Videoklipp som inte är uppladdade till YouTube än. */
     val youtubePending: Int = 0,
     val youtubeStatus: YouTubeSyncStatus = YouTubeSyncStatus.Idle,
@@ -114,13 +113,12 @@ class SessionDetailViewModel(private val container: AppContainer, private val se
         container.sslk.account,
         SslkPublishWorker.status(container.appContext, sessionId),
         container.youtube.store.settings,
-        YouTubeSyncWorker.status(container.appContext, sessionId),
+        YouTubeSyncWorker.status(container.appContext, sessionId, container.youtube.retryErrors),
     ) { s, account, publish, youtube, youtubeStatus ->
         s.copy(
             sslkLoggedIn = account.loggedIn,
             publishStatus = publish,
             youtubeConnected = youtube.connected,
-            youtubeWifiOnly = youtube.wifiOnly,
             youtubeStatus = youtubeStatus,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SessionDetailState())

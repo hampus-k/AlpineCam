@@ -510,9 +510,14 @@ private fun YouTubePanel(state: SessionDetailState, onSync: () -> Unit, onCancel
         }
         when (status) {
             YouTubeSyncStatus.Idle -> Unit
-            YouTubeSyncStatus.Waiting -> Text(
-                stringResource(if (state.youtubeWifiOnly) R.string.youtube_waiting_wifi else R.string.youtube_waiting)
-            )
+            is YouTubeSyncStatus.Waiting -> {
+                val error = status.error
+                if (error != null) {
+                    Text(stringResource(R.string.youtube_retrying, error), color = MaterialTheme.colorScheme.error)
+                } else {
+                    Text(stringResource(if (status.wifiOnly) R.string.youtube_waiting_wifi else R.string.youtube_waiting))
+                }
+            }
             is YouTubeSyncStatus.Running -> {
                 val p = status.progress
                 if (p == null) {

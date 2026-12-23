@@ -10,6 +10,12 @@ import com.alpinecam.domain.ClipType
 import com.alpinecam.domain.FileNaming
 import com.alpinecam.domain.SslkSync
 import com.alpinecam.domain.YouTubeUpload
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 
 /** Inloggningen måste göras om i appen (Googles dialog), t.ex. efter att åtkomsten tagits bort. */
 class YouTubeConsentNeeded : Exception("Logga in på YouTube igen i inställningarna")
@@ -30,6 +36,20 @@ class YouTubeRepository(
     private val sessionDao = db.sessionDao()
     private val racerDao = db.racerDao()
     private val uploader = YouTubeUploader(context.contentResolver)
+
+    private val _retryErrors = MutableStateFlow<Map<Long, String>>(emptyMap())
+
+    /** Pass-id → felet som gör att synken ska försökas igen. */
+    val retryErrors: StateFlow<Map<Long, String>> = _retryErrors.asStateFlow()
+
+    fun setRetryError(sessionId: Long, error: String?) =
+        _retryErrors.update { if (error == null) it - sessionId else it + (sessionId to error) }
+
+    /** Håller köade synkar i takt med inställningen för wifi, även sådana som köades före en ändring. */
+    suspend fun followNetworkSetting() =
+        store.settings.map { it.wifiOnly }.distinctUntilChanged().collect { wifiOnly ->
+            YouTubeSyncWorker.applyNetwork(context, sessionDao.getIds(), wifiOnly)
+        }
 
     /** Klipp i passet som ska laddas upp: färdiga videor som inte har någon YouTube-länk. */
     suspend fun pendingClips(sessionId: Long): List<ClipEntity> =
