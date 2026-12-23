@@ -114,6 +114,7 @@ Tränaren kan titta på passets klipp direkt i telefonen, under eller efter pass
 | AN-07 | Analysera ett foto på samma sätt som en film. | Ska |
 | AN-08 | Visa i klipplistan vilka klipp som har en analys, och hoppa från en analys till rätt ställe i filmen. | Bör |
 | AN-09 | Beskära stillbilden med en rektangel. Hela stillbilden sparas, så beskärningen går att ändra eller ta bort i efterhand. | Ska |
+| AN-10 | Ett klipp som redan har en analys öppnas på stillbilden och texten, utan filmen. Filmen visas när man trycker på "Visa filmen" eller på analysens tid, och tillbaka leder till analysen igen. | Ska |
 
 Stillbilderna ligger i appens egen mapp och syns inte i Galleriet. De raderas tillsammans med klippet eller passet, och försvinner om appen avinstalleras, precis som resten av databasen.
 

@@ -23,7 +23,7 @@ import com.alpinecam.domain.FrameStep
  * huvudtråden.
  */
 @OptIn(UnstableApi::class)
-class ClipPlayer(context: Context, uri: Uri) : Player.Listener {
+class ClipPlayer(context: Context, uri: Uri, startMs: Long = 0) : Player.Listener {
     private val player = ExoPlayer.Builder(context).build()
     private var textureView: TextureView? = null
     private var videoSize: VideoSize = VideoSize.UNKNOWN
@@ -55,6 +55,11 @@ class ClipPlayer(context: Context, uri: Uri) : Player.Listener {
     init {
         player.addListener(this)
         player.setMediaItem(MediaItem.fromUri(uri))
+        if (startMs > 0) {
+            wantedSeek = startMs
+            positionMs = startMs
+            startSeek()
+        }
         player.prepare()
     }
 
@@ -114,7 +119,7 @@ class ClipPlayer(context: Context, uri: Uri) : Player.Listener {
 
     fun updatePosition() {
         if (activeSeek != null) return
-        positionMs = player.currentPosition.coerceAtMost(durationMs)
+        positionMs = if (durationMs > 0) player.currentPosition.coerceAtMost(durationMs) else player.currentPosition
         shownPositionMs = positionMs
     }
 
@@ -134,6 +139,8 @@ class ClipPlayer(context: Context, uri: Uri) : Player.Listener {
         durationMs = player.duration.coerceAtLeast(0)
         val done = activeSeek ?: return
         shownPositionMs = done
+        // En sökning som gjordes innan filmens längd var känd kan ligga efter den sista bilden.
+        wantedSeek = FrameStep.clamp(wantedSeek, fps, durationMs)
         if (done == wantedSeek) activeSeek = null else startSeek()
     }
 

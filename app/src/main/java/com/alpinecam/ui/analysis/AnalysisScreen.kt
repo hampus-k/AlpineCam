@@ -61,10 +61,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameMillis
 import androidx.compose.ui.Alignment
@@ -84,6 +86,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.min
 import androidx.compose.ui.viewinterop.AndroidView
@@ -94,7 +97,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.alpinecam.R
 import com.alpinecam.data.db.AnalysisEntity
-import com.alpinecam.data.db.ClipEntity
 import com.alpinecam.data.db.fullName
 import com.alpinecam.domain.ClipStatus
 import com.alpinecam.domain.ClipType
@@ -106,7 +108,7 @@ import kotlinx.coroutines.withContext
 private val HeaderHeight = 56.dp
 private val SPEEDS = listOf(1f to "1x", 0.5f to "1/2x", 0.25f to "1/4x")
 
-/** Titta på ett klipp och analysera åkaren med text och stillbilder (AN-01–AN-09). */
+/** Titta på ett klipp och analysera åkaren med text och stillbilder (AN-01–AN-10). */
 @Composable
 fun AnalysisScreen(vm: AnalysisViewModel, onBack: () -> Unit) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -115,14 +117,25 @@ fun AnalysisScreen(vm: AnalysisViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(vm.finished) { if (vm.finished) onBack() }
 
-    val player = remember(uri, clip?.type) {
-        if (uri != null && clip.type == ClipType.VIDEO) ClipPlayer(context, Uri.parse(uri)) else null
+    // Filmen visas medan man väljer en ny stillbild till en analys som ändras.
+    val picking = vm.draft?.stage == DraftStage.PICK_STILL
+    // Ett klipp med analyser öppnas på bilderna och texterna. Filmen visas först när man ber om den.
+    var mediaRequested by rememberSaveable { mutableStateOf(false) }
+    var startMs by rememberSaveable { mutableLongStateOf(0) }
+    val mediaVisible = picking || mediaRequested || state.analyses.isEmpty()
+
+    val player = remember(uri, clip?.type, mediaVisible) {
+        if (mediaVisible && uri != null && clip.type == ClipType.VIDEO) {
+            ClipPlayer(context, Uri.parse(uri), if (picking) vm.draft?.positionMs ?: 0 else startMs)
+        } else {
+            null
+        }
     }
     DisposableEffect(player) { onDispose { player?.release() } }
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { player?.pause() }
     LifecycleEventEffect(Lifecycle.Event.ON_START) { player?.redraw() }
 
-    var viewport by remember(uri) { mutableStateOf(Viewport()) }
+    var viewport by remember(uri, mediaVisible) { mutableStateOf(Viewport()) }
     val photo by produceState<PhotoState>(PhotoState.Loading, uri, clip?.type) {
         value = if (uri != null && clip.type == ClipType.PHOTO) {
             loadPhoto(context, Uri.parse(uri))?.let { PhotoState.Loaded(it) } ?: PhotoState.Failed
@@ -131,13 +144,19 @@ fun AnalysisScreen(vm: AnalysisViewModel, onBack: () -> Unit) {
         }
     }
 
-    // Filmen visas medan man väljer en ny stillbild till en analys som ändras.
-    val picking = vm.draft?.stage == DraftStage.PICK_STILL
-    BackHandler(enabled = picking, onBack = vm::revertDraft)
-    LaunchedEffect(picking) {
-        if (picking) vm.draft?.positionMs?.let { player?.seekTo(it) }
+    val showPosition: (Long) -> Unit = {
+        startMs = it
+        mediaRequested = true
     }
-    val back: () -> Unit = if (picking) vm::revertDraft else onBack
+    val showMedia = { showPosition(0) }
+    // Tillbaka från filmen leder till analyserna, om det finns några.
+    val backToAnalyses = mediaRequested && state.analyses.isNotEmpty()
+    val back: () -> Unit = when {
+        picking -> vm::revertDraft
+        backToAnalyses -> ({ mediaRequested = false })
+        else -> onBack
+    }
+    BackHandler(enabled = picking || backToAnalyses, onBack = back)
 
     val takeStill: () -> Unit = {
         if (player != null) {
@@ -155,96 +174,119 @@ fun AnalysisScreen(vm: AnalysisViewModel, onBack: () -> Unit) {
         BoxWithConstraints(
             Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)),
         ) {
-            // Videovyn har samma plats i trädet i båda lägena, så att bilden finns kvar när telefonen vrids.
             val landscape = maxWidth > maxHeight
-            val ratio = player?.aspectRatio
-                ?: (photo as? PhotoState.Loaded)?.run { bitmap.width.toFloat() / bitmap.height }
-                ?: (16f / 9f)
-            val panelWidth = if (landscape) min(300.dp, maxWidth * 0.4f) else maxWidth
-            val controlsHeight = if (player == null) 0.dp else 104.dp
-            val mediaHeight = if (landscape) maxHeight else min(maxWidth / ratio, maxHeight * 0.5f) + controlsHeight
-            val panelHeight = if (landscape) maxHeight else maxHeight - HeaderHeight - mediaHeight
-
-            Column(
-                Modifier
-                    .padding(top = if (landscape) 0.dp else HeaderHeight)
-                    .size(if (landscape) maxWidth - panelWidth else maxWidth, mediaHeight),
-            ) {
-                Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
-                    when {
-                        clip == null -> Unit
-                        clip.status == ClipStatus.MISSING -> Text(stringResource(R.string.clip_missing), color = Color.White)
-                        player != null -> {
-                            ZoomableBox(ratio, viewport, { viewport = it }) {
-                                AndroidView(
-                                    factory = { TextureView(it).also(player::attach) },
-                                    onRelease = player::detach,
-                                    modifier = Modifier.fillMaxSize(),
-                                )
-                            }
-                            if (player.hasError) {
-                                Text(stringResource(R.string.playback_error), Modifier.padding(16.dp), color = Color.White)
-                            }
-                        }
-                        else -> when (val p = photo) {
-                            PhotoState.Loading -> Unit
-                            PhotoState.Failed -> Text(stringResource(R.string.photo_error), color = Color.White)
-                            is PhotoState.Loaded -> ZoomableBox(ratio, viewport, { viewport = it }) {
-                                Image(p.bitmap.asImageBitmap(), stringResource(R.string.photo), Modifier.fillMaxSize())
-                            }
-                        }
+            if (!mediaVisible) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Header(state, back, Modifier.weight(1f))
+                        if (landscape && uri != null) ShowMediaButton(clip.type, showMedia, Modifier.padding(end = 8.dp))
+                    }
+                    AnalysisList(
+                        vm = vm,
+                        analyses = state.analyses,
+                        landscape = landscape,
+                        maxImageHeight = if (landscape) maxHeight - HeaderHeight - 16.dp else maxHeight * 0.6f,
+                        onShowPosition = if (uri != null && clip.type == ClipType.VIDEO) showPosition else null,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (!landscape && uri != null) {
+                        ShowMediaButton(clip.type, showMedia, Modifier.fillMaxWidth().padding(horizontal = 16.dp))
                     }
                 }
-                if (player != null) PlayerControls(player, Modifier.height(controlsHeight))
-            }
+            } else {
+                // Videovyn har samma plats i trädet i båda lägena, så att bilden finns kvar när telefonen vrids.
+                val ratio = player?.aspectRatio
+                    ?: (photo as? PhotoState.Loaded)?.run { bitmap.width.toFloat() / bitmap.height }
+                    ?: (16f / 9f)
+                val panelWidth = if (landscape) min(300.dp, maxWidth * 0.4f) else maxWidth
+                val controlsHeight = if (player == null) 0.dp else 104.dp
+                val mediaHeight = if (landscape) maxHeight else min(maxWidth / ratio, maxHeight * 0.5f) + controlsHeight
+                val panelHeight = if (landscape) maxHeight else maxHeight - HeaderHeight - mediaHeight
 
-            Column(Modifier.align(Alignment.BottomEnd).size(panelWidth, panelHeight)) {
-                if (landscape) Header(state, back)
-                Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                Column(
+                    Modifier
+                        .padding(top = if (landscape) 0.dp else HeaderHeight)
+                        .size(if (landscape) maxWidth - panelWidth else maxWidth, mediaHeight),
                 ) {
-                    val padding = PaddingValues(horizontal = 8.dp)
-                    Button(
-                        onClick = takeStill,
-                        enabled = if (player != null) !player.hasError else photo is PhotoState.Loaded,
-                        contentPadding = padding,
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
-                    ) {
-                        Icon(Icons.Default.Draw, null)
-                        Text(stringResource(R.string.take_still), Modifier.padding(start = 8.dp), maxLines = 1)
-                    }
-                    OutlinedButton(
-                        onClick = {
-                            if (picking) {
-                                vm.revertDraft()
-                            } else {
-                                player?.pause()
-                                vm.writeText()
+                    Box(Modifier.weight(1f).fillMaxWidth().background(Color.Black), contentAlignment = Alignment.Center) {
+                        when {
+                            clip == null -> Unit
+                            clip.status == ClipStatus.MISSING -> Text(stringResource(R.string.clip_missing), color = Color.White)
+                            player != null -> {
+                                ZoomableBox(ratio, viewport, { viewport = it }) {
+                                    AndroidView(
+                                        factory = { TextureView(it).also(player::attach) },
+                                        onRelease = player::detach,
+                                        modifier = Modifier.fillMaxSize(),
+                                    )
+                                }
+                                if (player.hasError) {
+                                    Text(stringResource(R.string.playback_error), Modifier.padding(16.dp), color = Color.White)
+                                }
                             }
-                        },
-                        enabled = clip != null,
-                        contentPadding = padding,
-                        modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                            else -> when (val p = photo) {
+                                PhotoState.Loading -> Unit
+                                PhotoState.Failed -> Text(stringResource(R.string.photo_error), color = Color.White)
+                                is PhotoState.Loaded -> ZoomableBox(ratio, viewport, { viewport = it }) {
+                                    Image(p.bitmap.asImageBitmap(), stringResource(R.string.photo), Modifier.fillMaxSize())
+                                }
+                            }
+                        }
+                    }
+                    if (player != null) PlayerControls(player, Modifier.height(controlsHeight))
+                }
+
+                Column(Modifier.align(Alignment.BottomEnd).size(panelWidth, panelHeight)) {
+                    if (landscape) Header(state, back)
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Icon(if (picking) Icons.Default.Close else Icons.Default.Edit, null)
+                        val padding = PaddingValues(horizontal = 8.dp)
+                        Button(
+                            onClick = takeStill,
+                            enabled = if (player != null) !player.hasError else photo is PhotoState.Loaded,
+                            contentPadding = padding,
+                            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                        ) {
+                            Icon(Icons.Default.Draw, null)
+                            Text(stringResource(R.string.take_still), Modifier.padding(start = 8.dp), maxLines = 1)
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                if (picking) {
+                                    vm.revertDraft()
+                                } else {
+                                    player?.pause()
+                                    vm.writeText()
+                                }
+                            },
+                            enabled = clip != null,
+                            contentPadding = padding,
+                            modifier = Modifier.weight(1f).heightIn(min = 56.dp),
+                        ) {
+                            Icon(if (picking) Icons.Default.Close else Icons.Default.Edit, null)
+                            Text(
+                                stringResource(if (picking) R.string.cancel else R.string.write_analysis),
+                                Modifier.padding(start = 8.dp),
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    if (picking) {
                         Text(
-                            stringResource(if (picking) R.string.cancel else R.string.write_analysis),
-                            Modifier.padding(start = 8.dp),
-                            maxLines = 1,
+                            stringResource(if (player != null) R.string.pick_still_hint else R.string.pick_still_hint_photo),
+                            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                        )
+                    } else if (clip != null && state.analyses.isEmpty()) {
+                        Text(
+                            stringResource(if (clip.type == ClipType.VIDEO) R.string.no_analyses else R.string.no_analyses_photo),
+                            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
                         )
                     }
                 }
-                if (picking) {
-                    Text(
-                        stringResource(if (player != null) R.string.pick_still_hint else R.string.pick_still_hint_photo),
-                        Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    )
-                } else {
-                    AnalysisList(vm, clip, state.analyses, onShowPosition = player?.let { it::seekTo })
-                }
+                if (!landscape) Header(state, back)
             }
-            if (!landscape) Header(state, back)
         }
 
         vm.draft?.takeIf { !picking }?.let { DraftEditor(vm, it, canPickStill = uri != null) }
@@ -278,10 +320,22 @@ private suspend fun loadPhoto(context: Context, uri: Uri): Bitmap? = withContext
 }
 
 @Composable
-private fun Header(state: AnalysisState, onBack: () -> Unit) {
+private fun ShowMediaButton(type: ClipType, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp)) {
+        Icon(if (type == ClipType.VIDEO) Icons.Default.PlayArrow else Icons.Default.PhotoCamera, null)
+        Text(
+            stringResource(if (type == ClipType.VIDEO) R.string.show_video else R.string.show_photo),
+            Modifier.padding(start = 8.dp),
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun Header(state: AnalysisState, onBack: () -> Unit, modifier: Modifier = Modifier) {
     val run = state.clip?.runNumber?.let { stringResource(R.string.run_number, it) }
     val name = state.racer?.fullName ?: stringResource(R.string.unknown_racer)
-    Row(Modifier.fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().height(HeaderHeight), verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
         Text(
             if (state.clip == null) "" else listOfNotNull(name, run).joinToString(" · "),
@@ -373,27 +427,27 @@ private fun ControlButton(icon: ImageVector, label: String, onClick: () -> Unit)
 @Composable
 private fun AnalysisList(
     vm: AnalysisViewModel,
-    clip: ClipEntity?,
     analyses: List<AnalysisEntity>,
+    landscape: Boolean,
+    maxImageHeight: Dp,
     onShowPosition: ((Long) -> Unit)?,
+    modifier: Modifier = Modifier,
 ) {
     var confirmDelete by remember { mutableStateOf<AnalysisEntity?>(null) }
     var fullScreen by remember { mutableStateOf<String?>(null) }
-    if (clip == null) return
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 4.dp, bottom = 24.dp)) {
-        if (analyses.isEmpty()) {
-            item {
-                Text(
-                    stringResource(if (clip.type == ClipType.VIDEO) R.string.no_analyses else R.string.no_analyses_photo),
-                    Modifier.padding(top = 12.dp, end = 12.dp),
-                )
-            }
-        }
+    LazyColumn(modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 4.dp, bottom = 24.dp)) {
         items(analyses, key = { it.id }) { a ->
-            Column(Modifier.padding(vertical = 8.dp)) {
+            val image: @Composable (Modifier) -> Unit = { m ->
                 a.imageFile?.let { file ->
-                    AnalysisImage(vm, file, preview = true, Modifier.fillMaxWidth().padding(end = 12.dp).clickable { fullScreen = file })
+                    AnalysisImage(
+                        vm,
+                        file,
+                        preview = true,
+                        m.heightIn(max = maxImageHeight).fillMaxWidth().padding(end = 12.dp).clickable { fullScreen = file },
+                    )
                 }
+            }
+            val details: @Composable () -> Unit = {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(a.text, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     IconButton(onClick = { vm.edit(a) }) { Icon(Icons.Default.Edit, stringResource(R.string.edit_analysis)) }
@@ -403,6 +457,17 @@ private fun AnalysisList(
                     TextButton(onClick = { onShowPosition(a.positionMs) }, contentPadding = PaddingValues(0.dp)) {
                         Text(stringResource(R.string.show_in_video, formatPosition(a.positionMs)))
                     }
+                }
+            }
+            if (landscape) {
+                Row(Modifier.padding(vertical = 8.dp)) {
+                    image(Modifier.weight(1f))
+                    Column(Modifier.weight(1f)) { details() }
+                }
+            } else {
+                Column(Modifier.padding(vertical = 8.dp)) {
+                    image(Modifier)
+                    details()
                 }
             }
             HorizontalDivider()

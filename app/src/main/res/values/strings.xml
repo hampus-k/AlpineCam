@@ -124,6 +124,8 @@
     <string name="analysis_title">Analys</string>
     <string name="analysis_text">Kort analys</string>
     <string name="analysis_image">Stillbild med ritningar</string>
+    <string name="show_video">Visa filmen</string>
+    <string name="show_photo">Visa fotot</string>
     <string name="show_in_video">Visa i filmen (%1$s)</string>
     <string name="edit_analysis">Ändra analysen</string>
     <string name="draw">Rita</string>
