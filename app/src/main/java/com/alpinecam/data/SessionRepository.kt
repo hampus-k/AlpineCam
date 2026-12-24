@@ -11,10 +11,12 @@ import java.time.LocalDate
 class SessionRepository(
     private val db: AlpineCamDatabase,
     private val storage: MediaStorage,
+    private val analysisImages: AnalysisImages,
 ) {
     private val dao = db.sessionDao()
     private val racerDao = db.racerDao()
     private val clipDao = db.clipDao()
+    private val analysisDao = db.analysisDao()
 
     val sessions = dao.observeWithCounts()
 
@@ -74,13 +76,15 @@ class SessionRepository(
 
     suspend fun clipCount(sessionId: Long) = clipDao.countForSession(sessionId)
 
-    /** Tar bort passet. Om [deleteFiles] raderas även klippens filer. */
+    /** Tar bort passet och analyserna av dess klipp. Om [deleteFiles] raderas även klippens filer. */
     suspend fun delete(sessionId: Long, deleteFiles: Boolean) {
         if (deleteFiles) {
             clipDao.getForSession(sessionId).forEach { clip ->
                 clip.uri?.let { storage.delete(Uri.parse(it)) }
             }
         }
+        val images = analysisDao.getForSession(sessionId).flatMap { it.files }
         dao.delete(sessionId)
+        analysisImages.delete(images)
     }
 }

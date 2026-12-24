@@ -127,6 +127,35 @@ data class ClipEntity(
     @ColumnInfo(defaultValue = "0") val sslkNeedsUpdate: Boolean = false,
 )
 
+/** En åkaranalys av ett klipp: text, en stillbild med ritningar, eller båda. Ett klipp kan ha flera. */
+@Entity(
+    tableName = "analyses",
+    foreignKeys = [
+        ForeignKey(entity = ClipEntity::class, parentColumns = ["id"], childColumns = ["clipId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("clipId")],
+)
+data class AnalysisEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val clipId: Long,
+    /** Epoch-millisekunder. */
+    val createdAt: Long,
+    val text: String,
+    /** Bilden som visas, med ritningarna inbrända. Filnamn i appens mapp för analysbilder. */
+    val imageFile: String? = null,
+    /** Samma stillbild utan ritningar, för redigering. Null för analyser från databasversion 5. */
+    val baseImageFile: String? = null,
+    /** Ritningarna, se [com.alpinecam.domain.DrawingCodec]. */
+    @ColumnInfo(defaultValue = "") val drawings: String = "",
+    /** Beskärningen av stillbilden, se [com.alpinecam.domain.DrawingCodec]. Tom för hela bilden. */
+    @ColumnInfo(defaultValue = "") val crop: String = "",
+    /** Var i filmen stillbilden togs. Null för foton och ren text. */
+    val positionMs: Long? = null,
+) {
+    /** Analysens filer. Utan ritningar är det samma fil två gånger. */
+    val files: Set<String> get() = setOfNotNull(imageFile, baseImageFile)
+}
+
 /** Ett pass med antal klipp och deltagare, för passlistan. */
 data class SessionWithCounts(
     @Embedded val session: SessionEntity,

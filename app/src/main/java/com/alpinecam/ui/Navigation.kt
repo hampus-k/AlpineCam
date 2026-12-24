@@ -8,6 +8,8 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.alpinecam.AppContainer
+import com.alpinecam.ui.analysis.AnalysisScreen
+import com.alpinecam.ui.analysis.AnalysisViewModel
 import com.alpinecam.ui.camera.CameraScreen
 import com.alpinecam.ui.camera.CameraViewModel
 import com.alpinecam.ui.home.HomeScreen
@@ -29,10 +31,12 @@ private object Routes {
     const val SESSION_EDIT = "session/{id}/edit"
     const val SESSION = "session/{id}"
     const val CAMERA = "camera/{id}"
+    const val ANALYSIS = "clip/{id}/analysis"
 
     fun sessionEdit(id: Long) = "session/$id/edit"
     fun session(id: Long) = "session/$id"
     fun camera(id: Long) = "camera/$id"
+    fun analysis(clipId: Long) = "clip/$clipId/analysis"
 }
 
 private val idArg = listOf(navArgument("id") { type = NavType.LongType })
@@ -86,6 +90,7 @@ fun AlpineCamNavHost(container: AppContainer) {
                 onBack = { nav.popBackStack() },
                 onEdit = { nav.navigate(Routes.sessionEdit(id)) },
                 onCamera = { nav.navigate(Routes.camera(id)) },
+                onAnalyze = { nav.navigate(Routes.analysis(it)) },
                 onDeleted = { nav.popBackStack(Routes.HOME, inclusive = false) },
             )
         }
@@ -93,6 +98,11 @@ fun AlpineCamNavHost(container: AppContainer) {
             val id = entry.arguments!!.getLong("id")
             val vm = viewModel { CameraViewModel(container, id) }
             CameraScreen(vm = vm, volumeKeys = container.volumeKeys, onBack = { nav.popBackStack() })
+        }
+        composable(Routes.ANALYSIS, arguments = idArg) { entry ->
+            val id = entry.arguments!!.getLong("id")
+            val vm = viewModel { AnalysisViewModel(container, id) }
+            AnalysisScreen(vm = vm, onBack = { nav.popBackStack() })
         }
     }
 }

@@ -18,11 +18,14 @@ import java.time.ZoneId
 class ClipRepository(
     private val db: AlpineCamDatabase,
     private val storage: MediaStorage,
+    private val analysisImages: AnalysisImages,
 ) {
     private val dao = db.clipDao()
     private val racerDao = db.racerDao()
+    private val analysisDao = db.analysisDao()
 
     fun observeForSession(sessionId: Long) = dao.observeForSession(sessionId)
+    fun observe(clipId: Long) = dao.observe(clipId)
 
     /**
      * Skapar raden för ett nytt klipp innan inspelningen startar (status RECORDING), så att
@@ -61,11 +64,13 @@ class ClipRepository(
         dao.update(clip.copy(uri = uri.toString(), durationMs = durationMs, status = ClipStatus.DONE))
     }
 
-    /** Tar bort raden och filen om den finns. */
+    /** Tar bort raden, klippets analyser och filen om den finns. */
     suspend fun discard(clipId: Long) {
         val clip = dao.get(clipId) ?: return
         clip.uri?.let { storage.delete(Uri.parse(it)) }
+        val images = analysisDao.getForClip(clipId).flatMap { it.files }
         dao.delete(clipId)
+        analysisImages.delete(images)
     }
 
     suspend fun delete(clipIds: Collection<Long>) = clipIds.forEach { discard(it) }

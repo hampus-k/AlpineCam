@@ -41,3 +41,6 @@ fun formatDuration(ms: Long): String {
     val totalSeconds = ms / 1000
     return "%d:%02d".format(totalSeconds / 60, totalSeconds % 60)
 }
+
+/** Position i en film med hundradelar, t.ex. "0:03,42". */
+fun formatPosition(ms: Long): String = "%s,%02d".format(formatDuration(ms), ms % 1000 / 10)

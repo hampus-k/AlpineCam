@@ -84,7 +84,7 @@
     <string name="reopen_session">Öppna igen</string>
     <string name="delete_session">Ta bort pass</string>
     <string name="delete_session_title">Ta bort passet?</string>
-    <string name="delete_session_text">Passet har %1$d klipp.</string>
+    <string name="delete_session_text">Passet har %1$d klipp. Analyser av klippen tas alltid bort.</string>
     <string name="delete_clips_too">Radera även de %1$d klippen från telefonen</string>
     <string name="tab_clips">Klipp (%1$d)</string>
     <string name="tab_participants">Deltagare (%1$d)</string>
@@ -102,8 +102,56 @@
     <string name="retag_title">Vem är på klippet?</string>
     <string name="selected_count">%1$d markerade</string>
     <string name="delete_clips_title">Radera %1$d klipp?</string>
-    <string name="delete_clips_text">Filerna tas bort från telefonen.</string>
+    <string name="delete_clips_text">Filerna och analyserna av dem tas bort från telefonen.</string>
     <string name="unknown_racer">Okänd åkare</string>
+
+    <string name="open_externally">Öppna i annan app</string>
+
+    <!-- Åkaranalys -->
+    <string name="analysis_badge">Analys</string>
+    <string name="play">Spela</string>
+    <string name="pause">Pausa</string>
+    <string name="previous_frame">Föregående bild</string>
+    <string name="next_frame">Nästa bild</string>
+    <string name="playback_speed">Hastighet %1$s</string>
+    <string name="playback_error">Filmen kunde inte spelas. Tryck på Spela för att försöka igen.</string>
+    <string name="photo_error">Bilden kunde inte läsas.</string>
+    <string name="take_still">Stillbild</string>
+    <string name="write_analysis">Skriv</string>
+    <string name="still_failed">Det gick inte att ta en stillbild. Försök igen.</string>
+    <string name="no_analyses">Ingen analys än. Pausa filmen och tryck på Stillbild för att rita, eller på Skriv för bara text.</string>
+    <string name="no_analyses_photo">Ingen analys än. Tryck på Stillbild för att rita, eller på Skriv för bara text.</string>
+    <string name="analysis_title">Analys</string>
+    <string name="analysis_text">Kort analys</string>
+    <string name="analysis_image">Stillbild med ritningar</string>
+    <string name="show_video">Visa filmen</string>
+    <string name="show_photo">Visa fotot</string>
+    <string name="show_in_video">Visa i filmen (%1$s)</string>
+    <string name="edit_analysis">Ändra analysen</string>
+    <string name="draw">Rita</string>
+    <string name="change_still">Byt stillbild</string>
+    <string name="add_still">Lägg till stillbild</string>
+    <string name="pick_still_hint">Leta upp rätt ställe i filmen och tryck på Stillbild. Texten är kvar.</string>
+    <string name="pick_still_hint_photo">Zooma till det du vill visa och tryck på Stillbild. Texten är kvar.</string>
+    <string name="clear">Rensa</string>
+    <string name="crop">Beskär</string>
+    <string name="crop_full">Hela bilden</string>
+    <string name="clear_drawings">Rensa alla ritningar</string>
+    <string name="clear_drawings_title">Rensa alla ritningar?</string>
+    <string name="save_analysis_failed">Analysen kunde inte sparas.</string>
+    <string name="delete_analysis_title">Radera analysen?</string>
+    <string name="discard_title">Kasta ändringarna?</string>
+    <string name="discard">Kasta</string>
+    <string name="tool_pen">Penna</string>
+    <string name="tool_line">Linje</string>
+    <string name="tool_arrow">Pil</string>
+    <string name="tool_circle">Ring</string>
+    <string name="undo_drawing">Ångra senaste ritningen</string>
+    <string name="next">Nästa</string>
+    <string name="color_red">Röd</string>
+    <string name="color_yellow">Gul</string>
+    <string name="color_green">Grön</string>
+    <string name="color_blue">Blå</string>
 
     <!-- Kamera -->
     <string name="unknown_short">Okänd</string>

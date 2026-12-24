@@ -19,10 +19,10 @@ GitHub Actions bygger och kör enhetstesterna vid varje push. Debug-APK:n laddas
 
 | Paket | Innehåll |
 | --- | --- |
-| `domain` | Ren Kotlin utan Android: filnamn, åknummer, CSV. Enhetstestat. |
+| `domain` | Ren Kotlin utan Android: filnamn, åknummer, CSV, zoom och ritgeometri. Enhetstestat. |
 | `data` | Room-databasen, repositories, MediaStore och inställningar |
 | `camera` | `CameraController`: CameraX med Preview, VideoCapture (utan ljud) och ImageCapture |
-| `ui` | Compose-skärmar: start, åkarregister, pass, kameravy, inställningar |
+| `ui` | Compose-skärmar: start, åkarregister, pass, kameravy, åkaranalys, inställningar |
 
 Beroenden kopplas ihop manuellt i `AppContainer`.
 

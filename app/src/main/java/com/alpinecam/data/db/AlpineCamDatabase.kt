@@ -16,8 +16,9 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         SessionEntity::class,
         ParticipantEntity::class,
         ClipEntity::class,
+        AnalysisEntity::class,
     ],
-    version = 4,
+    version = 6,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -25,11 +26,12 @@ abstract class AlpineCamDatabase : RoomDatabase() {
     abstract fun racerDao(): RacerDao
     abstract fun sessionDao(): SessionDao
     abstract fun clipDao(): ClipDao
+    abstract fun analysisDao(): AnalysisDao
 
     companion object {
         fun build(context: Context): AlpineCamDatabase =
             Room.databaseBuilder(context, AlpineCamDatabase::class.java, "alpinecam.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
                 .build()
 
         /** Version 2: koppling till SSLK Pass och YouTube-länk på klipp. */
@@ -58,6 +60,28 @@ abstract class AlpineCamDatabase : RoomDatabase() {
                 db.execSQL("ALTER TABLE `sessions` ADD COLUMN `startTime` TEXT")
                 db.execSQL("ALTER TABLE `sessions` ADD COLUMN `sslkImported` INTEGER NOT NULL DEFAULT 0")
                 db.execSQL("ALTER TABLE `sessions` ADD COLUMN `participantsEdited` INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        /** Version 5: åkaranalyser med text och stillbild. */
+        val MIGRATION_4_5 = object : Migration(4, 5) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `analyses` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`clipId` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, `text` TEXT NOT NULL, " +
+                        "`imageFile` TEXT, `positionMs` INTEGER, " +
+                        "FOREIGN KEY(`clipId`) REFERENCES `clips`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_analyses_clipId` ON `analyses` (`clipId`)")
+            }
+        }
+
+        /** Version 6: stillbilden utan ritningar och ritningarna var för sig, och beskärning. */
+        val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `analyses` ADD COLUMN `baseImageFile` TEXT")
+                db.execSQL("ALTER TABLE `analyses` ADD COLUMN `drawings` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `analyses` ADD COLUMN `crop` TEXT NOT NULL DEFAULT ''")
             }
         }
     }

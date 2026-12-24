@@ -116,9 +116,11 @@ fun SessionDetailScreen(
     onBack: () -> Unit,
     onEdit: () -> Unit,
     onCamera: () -> Unit,
+    onAnalyze: (Long) -> Unit,
     onDeleted: () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val analyzedClips by vm.analyzedClips.collectAsStateWithLifecycle()
     val deleted by vm.deleted.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableStateOf(0) }
@@ -231,6 +233,8 @@ fun SessionDetailScreen(
             if (tab == 0) {
                 ClipList(
                     state = state,
+                    analyzedClips = analyzedClips,
+                    onAnalyze = onAnalyze,
                     onToggleSelect = vm::toggleSelection,
                     onRetag = { retagClip = it },
                     onYoutube = { youtubeClip = it },
@@ -356,6 +360,8 @@ private val timeFormat = DateTimeFormatter.ofPattern("HH:mm:ss")
 @Composable
 private fun ClipList(
     state: SessionDetailState,
+    analyzedClips: Set<Long>,
+    onAnalyze: (Long) -> Unit,
     onToggleSelect: (Long) -> Unit,
     onRetag: (ClipEntity) -> Unit,
     onYoutube: (ClipEntity) -> Unit,
@@ -391,7 +397,7 @@ private fun ClipList(
                         .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                         .combinedClickable(
                             onClick = {
-                                if (selecting) onToggleSelect(clip.id) else openClip(context, clip)
+                                if (selecting) onToggleSelect(clip.id) else onAnalyze(clip.id)
                             },
                             onLongClick = { onToggleSelect(clip.id) },
                         )
@@ -412,6 +418,7 @@ private fun ClipList(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         val badges = listOfNotNull(
+                            if (clip.id in analyzedClips) stringResource(R.string.analysis_badge) else null,
                             if (clip.youtubeId != null) stringResource(R.string.youtube_badge) else null,
                             when {
                                 clip.sslkVideoId != null && clip.sslkNeedsUpdate -> stringResource(R.string.sslk_needs_update)
@@ -433,6 +440,10 @@ private fun ClipList(
                     Box {
                         IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
                         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.open_externally)) },
+                                onClick = { menuOpen = false; openClip(context, clip) },
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.retag)) },
                                 onClick = { menuOpen = false; onRetag(clip) },
