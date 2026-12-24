@@ -16,6 +16,9 @@ data class SslkSession(
     val published: Boolean,
 )
 
+/** En film i SSLK Pass (`GET /api/videos`). */
+data class SslkVideo(val id: String, val youtubeId: String, val riderIds: List<String>)
+
 /** Det appen vet om en lokal åkare som kommer från SSLK Pass. */
 data class LocalSslkRacer(
     val localId: Long,
@@ -99,6 +102,38 @@ object SslkPublish {
         needsUpdate -> SslkAction.UPDATE
         else -> SslkAction.NONE
     }
+
+    /**
+     * [wanted] är analysen som den ska se ut, eller null om klippet inte ska ha någon film i SSLK Pass.
+     * [analysisId] är analysens id där och [sent] fingeravtrycket av det som skickades senast.
+     */
+    fun analysisAction(wanted: SslkAnalysis?, analysisId: String?, sent: String?): SslkAction = when {
+        wanted == null -> if (analysisId == null) SslkAction.NONE else SslkAction.DELETE
+        analysisId == null -> SslkAction.CREATE
+        wanted.fingerprint != sent -> SslkAction.UPDATE
+        else -> SslkAction.NONE
+    }
+
+    /**
+     * Klippets film bland dem som finns i SSLK Pass. Har den tagits bort där och lagts tillbaka har den
+     * ett nytt id, och hittas på YouTube-videon och åkaren. Null om filmen inte finns.
+     */
+    fun findVideo(videos: List<SslkVideo>, videoId: String, youtubeId: String, riderId: String): String? =
+        (videos.firstOrNull { it.id == videoId } ?: videos.firstOrNull { it.youtubeId == youtubeId && riderId in it.riderIds })?.id
+}
+
+/** Det SSLK Pass ska veta om en analys. Ritningarna är inbrända i bilden [imageFile]. */
+data class SslkAnalysis(
+    /** Filmen analysen hör till. Null om den inte är publicerad än. */
+    val videoId: String?,
+    val riderId: String,
+    val sessionId: String?,
+    val date: LocalDate,
+    val note: String,
+    val imageFile: String?,
+) {
+    /** Sparas när analysen har skickats. Skiljer den sig sedan har något ändrats och analysen skickas igen. */
+    val fingerprint: String get() = listOf(videoId, riderId, sessionId, date, imageFile, note).joinToString("\n") { "${it ?: ""}" }
 }
 
 object YouTubeLinks {

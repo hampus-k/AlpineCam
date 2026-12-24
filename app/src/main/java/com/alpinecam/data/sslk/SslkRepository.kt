@@ -1,9 +1,13 @@
 package com.alpinecam.data.sslk
 
 import androidx.room.withTransaction
+import com.alpinecam.data.AnalysisImages
 import com.alpinecam.data.RacerRepository
 import com.alpinecam.data.SessionRepository
+import com.alpinecam.data.UploadImage
 import com.alpinecam.data.db.AlpineCamDatabase
+import com.alpinecam.data.db.AnalysisEntity
+import com.alpinecam.data.db.ClipEntity
 import com.alpinecam.data.db.GroupEntity
 import com.alpinecam.data.db.RacerEntity
 import com.alpinecam.data.db.SessionEntity
@@ -11,14 +15,17 @@ import com.alpinecam.domain.LocalSslkRacer
 import com.alpinecam.domain.LocalSslkSession
 import com.alpinecam.domain.SessionStatus
 import com.alpinecam.domain.SslkAction
+import com.alpinecam.domain.SslkAnalysis
 import com.alpinecam.domain.SslkPublish
 import com.alpinecam.domain.SslkSession
 import com.alpinecam.domain.SslkSessions
 import com.alpinecam.domain.SslkSync
 import com.alpinecam.domain.ClipStatus
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 data class RiderSyncResult(val created: Int, val updated: Int, val archived: Int)
@@ -40,10 +47,12 @@ class SslkRepository(
     private val db: AlpineCamDatabase,
     private val store: SslkStore,
     private val sessions: SessionRepository,
+    private val analysisImages: AnalysisImages,
 ) {
     private val racerDao = db.racerDao()
     private val sessionDao = db.sessionDao()
     private val clipDao = db.clipDao()
+    private val analysisDao = db.analysisDao()
 
     val account = store.account
 
@@ -235,15 +244,16 @@ class SslkRepository(
     }
 
     /**
-     * Publicerar passets klipp i SSLK Pass (SP-05–SP-08): nya filmer skapas, ändrade uppdateras och
-     * filmer vars klipp inte längre hör till en SSLK-åkare tas bort. Fel på ett klipp stoppar inte de andra,
-     * men en utgången inloggning stoppar allt.
+     * Publicerar passets klipp och deras analyser i SSLK Pass (SP-05–SP-08, SP-13–SP-14): nya
+     * skapas, ändrade uppdateras och de vars klipp inte längre hör till en SSLK-åkare tas bort. Fel på ett
+     * klipp stoppar inte de andra, men en utgången inloggning stoppar allt.
      */
     suspend fun publishSession(sessionId: Long): PublishResult {
         val session = sessionDao.get(sessionId) ?: return PublishResult()
         val client = store.client() ?: throw SslkException(401, "Inte inloggad i SSLK Pass")
         val racers = racerDao.getAll().associateBy { it.id }
         var result = PublishResult()
+        relinkVideos(client, session, racers)
         for (clip in clipDao.getForSession(sessionId)) {
             if (clip.status == ClipStatus.RECORDING) continue
             val racer = clip.racerId?.let { racers[it] }
@@ -252,7 +262,6 @@ class SslkRepository(
             if (action == SslkAction.NONE && clip.sslkVideoId == null && sslkId != null && clip.youtubeId == null) {
                 result = result.copy(missingYoutube = result.missingYoutube + 1)
             }
-            if (action == SslkAction.NONE) continue
             try {
                 when (action) {
                     SslkAction.CREATE, SslkAction.UPDATE -> {
@@ -287,6 +296,11 @@ class SslkRepository(
                     }
                     SslkAction.NONE -> Unit
                 }
+                val videoId = clipDao.get(clip.id)?.sslkVideoId
+                for (analysis in analysisDao.getForClip(clip.id)) {
+                    val wanted = if (videoId == null || sslkId == null) null else analysis.forSslk(session, videoId, sslkId)
+                    result = publishAnalysis(client, analysis, wanted, result)
+                }
             } catch (e: SslkException) {
                 if (e.unauthorized) {
                     store.clearToken()
@@ -296,7 +310,87 @@ class SslkRepository(
                 result = result.copy(errors = result.errors + "$who: ${e.message}")
             }
         }
+        // Raderade analyser tas bort även för andra pass, eftersom passet kan ha raderats i appen.
+        for (deletion in analysisDao.getDeletions()) {
+            try {
+                client.deleteAnalysis(deletion.sslkId)
+                analysisDao.clearDeletion(deletion.sslkId)
+                result = result.copy(deleted = result.deleted + 1)
+            } catch (e: SslkException) {
+                if (e.unauthorized) {
+                    store.clearToken()
+                    throw e
+                }
+                result = result.copy(errors = result.errors + "${e.message}")
+            }
+        }
         return result
+    }
+
+    /**
+     * En film kan ha tagits bort i SSLK Pass, och kanske lagts tillbaka med ett nytt id. En analys kan bara
+     * kopplas till en film som finns, så inför en ändrad analys rättas klippets koppling eller nollställs,
+     * och då skapas filmen igen.
+     */
+    private suspend fun relinkVideos(client: SslkClient, session: SessionEntity, racers: Map<Long, RacerEntity>) {
+        val changed = clipDao.getForSession(session.id).filter { clip ->
+            val videoId = clip.sslkVideoId ?: return@filter false
+            val riderId = clip.racerId?.let { racers[it] }?.sslkId ?: return@filter false
+            clip.youtubeId != null && analysisDao.getForClip(clip.id).any {
+                SslkPublish.analysisAction(it.forSslk(session, videoId, riderId), it.sslkId, it.sslkSent) != SslkAction.NONE
+            }
+        }
+        if (changed.isEmpty()) return
+        val videos = authed { it.videos() }
+        for (clip in changed) {
+            val riderId = racers.getValue(clip.racerId!!).sslkId!!
+            val videoId = SslkPublish.findVideo(videos, clip.sslkVideoId!!, clip.youtubeId!!, riderId)
+            if (videoId != clip.sslkVideoId) clipDao.update(clip.copy(sslkVideoId = videoId))
+        }
+    }
+
+    /** [wanted] null betyder att analysen inte ska finnas i SSLK Pass. */
+    private suspend fun publishAnalysis(
+        client: SslkClient,
+        analysis: AnalysisEntity,
+        wanted: SslkAnalysis?,
+        result: PublishResult,
+    ): PublishResult = when (SslkPublish.analysisAction(wanted, analysis.sslkId, analysis.sslkSent)) {
+        SslkAction.NONE -> result
+        SslkAction.CREATE -> {
+            createAnalysis(client, analysis, wanted!!)
+            result.copy(created = result.created + 1)
+        }
+        SslkAction.UPDATE -> {
+            try {
+                client.updateAnalysis(analysis.sslkId!!, wanted!!, uploadImage(wanted))
+                analysisDao.setPublished(analysis.id, analysis.sslkId, wanted.fingerprint)
+            } catch (e: SslkException) {
+                if (e.status != 404) throw e
+                // Analysen har tagits bort i SSLK Pass men ändrats här: skapa den igen.
+                createAnalysis(client, analysis, wanted!!)
+            }
+            result.copy(updated = result.updated + 1)
+        }
+        SslkAction.DELETE -> {
+            client.deleteAnalysis(analysis.sslkId!!)
+            analysisDao.setPublished(analysis.id, null, null)
+            result.copy(deleted = result.deleted + 1)
+        }
+    }
+
+    private suspend fun createAnalysis(client: SslkClient, analysis: AnalysisEntity, wanted: SslkAnalysis) {
+        val image = uploadImage(wanted)
+        // Avbryts publiceringen här får id:t inte tappas bort, för då skickas analysen en gång till.
+        withContext(NonCancellable) {
+            val id = client.createAnalysis(wanted, image)
+            // Analysen kan ha raderats i appen medan den skickades.
+            if (analysisDao.setPublished(analysis.id, id, wanted.fingerprint) == 0) client.deleteAnalysis(id)
+        }
+    }
+
+    private suspend fun uploadImage(analysis: SslkAnalysis): UploadImage? = analysis.imageFile?.let {
+        analysisImages.forUpload(it) ?: throw SslkException(400, "Analysens bild går inte att läsa")
     }
 
     /** Sparar en YouTube-länk på ett klipp. En publicerad film uppdateras vid nästa publicering. */
@@ -305,6 +399,24 @@ class SslkRepository(
         if (clip.youtubeId == youtubeId) return
         clipDao.update(clip.copy(youtubeId = youtubeId, sslkNeedsUpdate = clip.sslkVideoId != null))
     }
+
+    /** Antal analyser per klipp som skapas, uppdateras eller tas bort i SSLK Pass vid publicering. */
+    fun pendingAnalyses(
+        session: SessionEntity,
+        clips: List<Pair<ClipEntity, RacerEntity?>>,
+        analyses: List<AnalysisEntity>,
+    ): Map<Long, Int> {
+        val byId = clips.associateBy { (clip, _) -> clip.id }
+        return analyses.filter { analysis ->
+            val (clip, racer) = byId[analysis.clipId] ?: return@filter false
+            val riderId = racer?.sslkId
+            val wanted = if (clip.youtubeId == null || riderId == null) null else analysis.forSslk(session, clip.sslkVideoId, riderId)
+            SslkPublish.analysisAction(wanted, analysis.sslkId, analysis.sslkSent) != SslkAction.NONE
+        }.groupingBy { it.clipId }.eachCount()
+    }
+
+    private fun AnalysisEntity.forSslk(session: SessionEntity, videoId: String?, riderId: String) =
+        SslkAnalysis(videoId, riderId, session.sslkSessionId, session.date, text, imageFile)
 
     /** Kör ett anrop med inloggningen. En utgången inloggning (401) loggar ut. */
     private suspend fun <T> authed(block: suspend (SslkClient) -> T): T {

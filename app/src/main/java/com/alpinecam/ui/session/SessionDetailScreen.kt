@@ -421,7 +421,7 @@ private fun ClipList(
                             if (clip.id in analyzedClips) stringResource(R.string.analysis_badge) else null,
                             if (clip.youtubeId != null) stringResource(R.string.youtube_badge) else null,
                             when {
-                                clip.sslkVideoId != null && clip.sslkNeedsUpdate -> stringResource(R.string.sslk_needs_update)
+                                clip.sslkVideoId != null && (clip.sslkNeedsUpdate || clip.id in state.sslkPendingAnalyses) -> stringResource(R.string.sslk_needs_update)
                                 clip.sslkVideoId != null -> stringResource(R.string.sslk_published)
                                 else -> null
                             },
@@ -510,9 +510,14 @@ private fun YouTubePanel(state: SessionDetailState, onSync: () -> Unit, onCancel
         }
         when (status) {
             YouTubeSyncStatus.Idle -> Unit
-            YouTubeSyncStatus.Waiting -> Text(
-                stringResource(if (state.youtubeWifiOnly) R.string.youtube_waiting_wifi else R.string.youtube_waiting)
-            )
+            is YouTubeSyncStatus.Waiting -> {
+                val error = status.error
+                if (error != null) {
+                    Text(stringResource(R.string.youtube_retrying, error), color = MaterialTheme.colorScheme.error)
+                } else {
+                    Text(stringResource(if (status.wifiOnly) R.string.youtube_waiting_wifi else R.string.youtube_waiting))
+                }
+            }
             is YouTubeSyncStatus.Running -> {
                 val p = status.progress
                 if (p == null) {

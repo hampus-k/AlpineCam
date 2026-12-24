@@ -92,6 +92,9 @@ abstract class SessionDao {
     @Query("SELECT * FROM sessions WHERE id = :id")
     abstract suspend fun get(id: Long): SessionEntity?
 
+    @Query("SELECT id FROM sessions")
+    abstract suspend fun getIds(): List<Long>
+
     @Query("SELECT * FROM sessions WHERE sslkSessionId IS NOT NULL")
     abstract suspend fun getSslkLinked(): List<SessionEntity>
 
@@ -174,6 +177,12 @@ abstract class AnalysisDao {
     @Query("SELECT a.* FROM analyses a JOIN clips c ON c.id = a.clipId WHERE c.sessionId = :sessionId")
     abstract suspend fun getForSession(sessionId: Long): List<AnalysisEntity>
 
+    @Query("SELECT a.* FROM analyses a JOIN clips c ON c.id = a.clipId WHERE c.sessionId = :sessionId")
+    abstract fun observeForSession(sessionId: Long): Flow<List<AnalysisEntity>>
+
+    @Query("SELECT * FROM analyses WHERE id = :id")
+    abstract suspend fun get(id: Long): AnalysisEntity?
+
     @Insert
     abstract suspend fun insert(analysis: AnalysisEntity): Long
 
@@ -182,4 +191,20 @@ abstract class AnalysisDao {
 
     @Query("DELETE FROM analyses WHERE id = :id")
     abstract suspend fun delete(id: Long)
+
+    /** Returnerar 0 om analysen har raderats under tiden. */
+    @Query("UPDATE analyses SET sslkId = :sslkId, sslkSent = :sent WHERE id = :id")
+    abstract suspend fun setPublished(id: Long, sslkId: String?, sent: String?): Int
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    abstract suspend fun insertDeletion(deletion: SslkDeletionEntity)
+
+    @Query("SELECT * FROM sslk_deletions")
+    abstract suspend fun getDeletions(): List<SslkDeletionEntity>
+
+    @Query("SELECT COUNT(*) FROM sslk_deletions WHERE sessionId = :sessionId")
+    abstract fun observeDeletionCount(sessionId: Long): Flow<Int>
+
+    @Query("DELETE FROM sslk_deletions WHERE sslkId = :sslkId")
+    abstract suspend fun clearDeletion(sslkId: String)
 }

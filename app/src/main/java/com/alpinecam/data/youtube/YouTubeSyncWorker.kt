@@ -19,15 +19,19 @@ import androidx.work.workDataOf
 import com.alpinecam.AlpineCamApp
 import com.alpinecam.R
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 /** Status för YouTube-synken av ett pass, för passvyn. */
 sealed interface YouTubeSyncStatus {
     data object Idle : YouTubeSyncStatus
-    /** Köad och väntar på (wifi-)nät. */
-    data object Waiting : YouTubeSyncStatus
+    /**
+     * Köad och väntar på nät, eller på wifi om [wifiOnly]. [error] är felet från det senaste försöket,
+     * om det misslyckades och ska göras om.
+     */
+    data class Waiting(val wifiOnly: Boolean, val error: String?) : YouTubeSyncStatus
     data class Running(val progress: YouTubeProgress?) : YouTubeSyncStatus
     data class Done(val uploaded: Int, val errors: List<String>) : YouTubeSyncStatus
     data class Failed(val message: String, val needsLogin: Boolean) : YouTubeSyncStatus
@@ -43,6 +47,7 @@ class YouTubeSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
     override suspend fun doWork(): Result {
         val sessionId = inputData.getLong(KEY_SESSION, -1)
         val repo = (applicationContext as AlpineCamApp).container.youtube
+        repo.setRetryError(sessionId, null)
         runCatching { setForeground(foregroundInfo(null)) }
         return try {
             val r = repo.syncSession(sessionId) { p ->
@@ -54,11 +59,16 @@ class YouTubeSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
             Result.failure(workDataOf(KEY_MESSAGE to e.message, KEY_NEEDS_LOGIN to true))
         } catch (e: YouTubeException) {
             if (e.forbidden || runAttemptCount >= MAX_ATTEMPTS) Result.failure(workDataOf(KEY_MESSAGE to e.message))
-            else Result.retry()
+            else retry(repo, sessionId, e)
         } catch (e: IOException) {
             if (runAttemptCount >= MAX_ATTEMPTS) Result.failure(workDataOf(KEY_MESSAGE to (e.message ?: "Nätverksfel")))
-            else Result.retry()
+            else retry(repo, sessionId, e)
         }
+    }
+
+    private fun retry(repo: YouTubeRepository, sessionId: Long, e: IOException): Result {
+        repo.setRetryError(sessionId, e.message ?: e.javaClass.simpleName)
+        return Result.retry()
     }
 
     private fun foregroundInfo(p: YouTubeProgress?): ForegroundInfo {
@@ -97,25 +107,49 @@ class YouTubeSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
 
         private fun workName(sessionId: Long) = "youtube-sync-$sessionId"
 
-        fun enqueue(context: Context, sessionId: Long, wifiOnly: Boolean) {
-            val network = if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
+        private fun network(wifiOnly: Boolean) = if (wifiOnly) NetworkType.UNMETERED else NetworkType.CONNECTED
+
+        fun enqueue(context: Context, sessionId: Long, wifiOnly: Boolean) =
+            enqueue(context, sessionId, wifiOnly, ExistingWorkPolicy.KEEP)
+
+        /**
+         * En köad synk behåller nätkravet den fick när den köades. När inställningen har ändrats köas den
+         * om med det nya. En påbörjad uppladdning fortsätter där den slutade.
+         */
+        suspend fun applyNetwork(context: Context, sessionIds: List<Long>, wifiOnly: Boolean) {
+            for (id in sessionIds) {
+                val info = WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(workName(id)).first().lastOrNull()
+                if (info == null || info.state.isFinished) continue
+                if (info.constraints.requiredNetworkType != network(wifiOnly)) {
+                    enqueue(context, id, wifiOnly, ExistingWorkPolicy.REPLACE)
+                }
+            }
+        }
+
+        private fun enqueue(context: Context, sessionId: Long, wifiOnly: Boolean, policy: ExistingWorkPolicy) {
             val request = OneTimeWorkRequestBuilder<YouTubeSyncWorker>()
                 .setInputData(workDataOf(KEY_SESSION to sessionId))
-                .setConstraints(Constraints.Builder().setRequiredNetworkType(network).build())
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(network(wifiOnly)).build())
                 .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
                 .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(workName(sessionId), ExistingWorkPolicy.KEEP, request)
+            WorkManager.getInstance(context).enqueueUniqueWork(workName(sessionId), policy, request)
         }
 
         fun cancel(context: Context, sessionId: Long) {
             WorkManager.getInstance(context).cancelUniqueWork(workName(sessionId))
         }
 
-        fun status(context: Context, sessionId: Long): Flow<YouTubeSyncStatus> =
-            WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(workName(sessionId)).map { infos ->
-                val info = infos.lastOrNull() ?: return@map YouTubeSyncStatus.Idle
+        fun status(context: Context, sessionId: Long, retryErrors: Flow<Map<Long, String>>): Flow<YouTubeSyncStatus> =
+            combine(
+                WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(workName(sessionId)),
+                retryErrors,
+            ) { infos, errors ->
+                val info = infos.lastOrNull() ?: return@combine YouTubeSyncStatus.Idle
                 when (info.state) {
-                    WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> YouTubeSyncStatus.Waiting
+                    WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> YouTubeSyncStatus.Waiting(
+                        wifiOnly = info.constraints.requiredNetworkType == NetworkType.UNMETERED,
+                        error = errors[sessionId].takeIf { info.runAttemptCount > 0 },
+                    )
                     WorkInfo.State.RUNNING -> {
                         val count = info.progress.getInt(KEY_COUNT, 0)
                         YouTubeSyncStatus.Running(

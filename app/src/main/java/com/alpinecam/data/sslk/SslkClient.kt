@@ -1,7 +1,11 @@
 package com.alpinecam.data.sslk
 
+import android.util.Base64
+import com.alpinecam.data.UploadImage
+import com.alpinecam.domain.SslkAnalysis
 import com.alpinecam.domain.SslkRider
 import com.alpinecam.domain.SslkSession
+import com.alpinecam.domain.SslkVideo
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -10,6 +14,7 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 /** Ett fel från SSLK Pass. [status] 401 betyder att inloggningen gått ut. */
 class SslkException(val status: Int, message: String) : IOException(message) {
@@ -95,6 +100,48 @@ class SslkClient(private val baseUrl: String, private val token: String? = null)
             if (e.status != 404) throw e
         }
     }
+
+    suspend fun videos(): List<SslkVideo> {
+        val arr = JSONArray(request("GET", "/api/videos").body)
+        return (0 until arr.length()).map { i ->
+            val o = arr.getJSONObject(i)
+            SslkVideo(o.getString("id"), o.optString("youtubeId"), o.optJSONArray("riderIds").strings())
+        }
+    }
+
+    /** Skapar en åkaranalys och returnerar dess id. */
+    suspend fun createAnalysis(a: SslkAnalysis, image: UploadImage?): String =
+        JSONObject(request("POST", "/api/analyses", a.toJson(image)).body).getString("id")
+
+    suspend fun updateAnalysis(id: String, a: SslkAnalysis, image: UploadImage?) {
+        request("PUT", "/api/analyses/$id", a.toJson(image))
+    }
+
+    /** Tar bort en åkaranalys. En som redan är borta räknas som borttagen. */
+    suspend fun deleteAnalysis(id: String) {
+        try {
+            request("DELETE", "/api/analyses/$id")
+        } catch (e: SslkException) {
+            if (e.status != 404) throw e
+        }
+    }
+
+    /** Rubriken lämnas tom: analysen visas under filmen, som redan har en. */
+    private fun SslkAnalysis.toJson(image: UploadImage?): JSONObject = JSONObject()
+        .put("title", "")
+        .put("note", note)
+        .put("date", date.toString())
+        .put("riderIds", JSONArray(listOf(riderId)))
+        .put("shapes", JSONArray())
+        .apply {
+            if (sessionId != null) put("sessionId", sessionId)
+            if (videoId != null) put("videoId", videoId)
+            if (image != null) {
+                put("image", "data:image/jpeg;base64," + Base64.encodeToString(image.jpeg, Base64.NO_WRAP))
+                // SSLK Pass räknar höjden när bredden är 1000.
+                put("height", (image.height * 1000.0 / image.width).roundToInt())
+            }
+        }
 
     private fun SslkVideoRequest.toJson(): JSONObject = JSONObject()
         .put("youtube", youtubeId)

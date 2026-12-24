@@ -40,13 +40,14 @@ data class SessionDetailState(
     val clipCount: Int = 0,
     val selection: Set<Long> = emptySet(),
     val sslkLoggedIn: Boolean = false,
-    /** Antal klipp som skapas, uppdateras eller tas bort i SSLK Pass vid publicering. */
+    /** Antal filmer och analyser som skapas, uppdateras eller tas bort i SSLK Pass vid publicering. */
     val sslkPending: Int = 0,
+    /** Klipp med en analys som ska publiceras. */
+    val sslkPendingAnalyses: Set<Long> = emptySet(),
     /** Klipp på SSLK-åkare som saknar YouTube-länk. */
     val sslkMissingYoutube: Int = 0,
     val publishStatus: PublishStatus = PublishStatus.Idle,
     val youtubeConnected: Boolean = false,
-    val youtubeWifiOnly: Boolean = true,
     /** Videoklipp som inte är uppladdade till YouTube än. */
     val youtubePending: Int = 0,
     val youtubeStatus: YouTubeSyncStatus = YouTubeSyncStatus.Idle,
@@ -96,18 +97,28 @@ class SessionDetailViewModel(private val container: AppContainer, private val se
         )
     }
 
-    val state: StateFlow<SessionDetailState> = combine(
+    private val withAnalyses = combine(
         base,
+        container.analyses.observeForSession(sessionId),
+        container.analyses.observeDeletionCount(sessionId),
+    ) { s, analyses, deletions ->
+        val session = s.session ?: return@combine s
+        val clips = s.clipGroups.flatMap { group -> group.clips.map { it to group.racer } }
+        val pending = container.sslk.pendingAnalyses(session, clips, analyses)
+        s.copy(sslkPending = s.sslkPending + pending.values.sum() + deletions, sslkPendingAnalyses = pending.keys)
+    }
+
+    val state: StateFlow<SessionDetailState> = combine(
+        withAnalyses,
         container.sslk.account,
         SslkPublishWorker.status(container.appContext, sessionId),
         container.youtube.store.settings,
-        YouTubeSyncWorker.status(container.appContext, sessionId),
+        YouTubeSyncWorker.status(container.appContext, sessionId, container.youtube.retryErrors),
     ) { s, account, publish, youtube, youtubeStatus ->
         s.copy(
             sslkLoggedIn = account.loggedIn,
             publishStatus = publish,
             youtubeConnected = youtube.connected,
-            youtubeWifiOnly = youtube.wifiOnly,
             youtubeStatus = youtubeStatus,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SessionDetailState())
