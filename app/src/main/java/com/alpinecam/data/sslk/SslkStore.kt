@@ -33,7 +33,7 @@ class SslkStore(context: Context) {
     val account: StateFlow<SslkAccount> = _account.asStateFlow()
 
     private fun load() = SslkAccount(
-        baseUrl = prefs.getString(KEY_URL, null) ?: SslkClient.DEFAULT_URL,
+        baseUrl = SslkRepository.normalizeUrl(prefs.getString(KEY_URL, null).orEmpty()),
         username = prefs.getString(KEY_USER, null).orEmpty(),
         token = prefs.getString(KEY_TOKEN, null),
         loggedInAt = prefs.getLong(KEY_LOGGED_IN_AT, 0),

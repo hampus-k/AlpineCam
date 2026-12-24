@@ -438,13 +438,15 @@ class SslkRepository(
                 .filter { it.isNotBlank() }
                 .joinToString(" · ")
 
+        /** Tom adress och tidigare standardadresser ger den nuvarande. En egen adress behålls. */
         fun normalizeUrl(input: String): String {
             val s = input.trim().trimEnd('/')
-            return when {
+            val url = when {
                 s.isEmpty() -> SslkClient.DEFAULT_URL
                 s.startsWith("https://") || s.startsWith("http://") -> s
                 else -> "https://$s"
             }
+            return if (url.lowercase() in SslkClient.OLD_DEFAULT_URLS) SslkClient.DEFAULT_URL else url
         }
     }
 }

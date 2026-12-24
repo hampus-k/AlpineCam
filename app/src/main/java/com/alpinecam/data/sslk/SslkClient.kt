@@ -188,7 +188,12 @@ class SslkClient(private val baseUrl: String, private val token: String? = null)
 
     companion object {
         const val COOKIE = "sslk_session"
-        const val DEFAULT_URL = "https://sslk-pass.azurewebsites.net"
+
+        /** Tillfällig adress tills SSLK Coachen har en officiell. */
+        const val DEFAULT_URL = "https://sslk-pass-f2bqg0bkesftazdu.northeurope-01.azurewebsites.net"
+
+        /** Tidigare standardadresser. De byts mot [DEFAULT_URL]. Lägg till den gamla här när standardadressen ändras. */
+        val OLD_DEFAULT_URLS = setOf("https://sslk-pass.azurewebsites.net")
 
         /** Läser värdet för [name] ur en Set-Cookie-header. Null om headern gäller en annan cookie eller tömmer den. */
         fun parseCookie(header: String, name: String): String? {

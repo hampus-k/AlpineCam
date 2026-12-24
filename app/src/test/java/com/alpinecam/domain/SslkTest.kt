@@ -1,5 +1,7 @@
 package com.alpinecam.domain
 
+import com.alpinecam.data.sslk.SslkClient
+import com.alpinecam.data.sslk.SslkRepository
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -7,6 +9,18 @@ import org.junit.Test
 import java.time.LocalDate
 
 class SslkTest {
+    @Test
+    fun replacesOldDefaultAddressButKeepsCustom() {
+        val default = "https://sslk-pass-f2bqg0bkesftazdu.northeurope-01.azurewebsites.net"
+        assertEquals(default, SslkClient.DEFAULT_URL)
+        assertEquals(default, SslkRepository.normalizeUrl(""))
+        assertEquals(default, SslkRepository.normalizeUrl("https://sslk-pass.azurewebsites.net"))
+        assertEquals(default, SslkRepository.normalizeUrl(" sslk-pass.azurewebsites.net/ "))
+        assertEquals(default, SslkRepository.normalizeUrl("$default/"))
+        assertEquals("https://coachen.example.se", SslkRepository.normalizeUrl("coachen.example.se/"))
+        assertEquals("http://192.168.1.10:8099", SslkRepository.normalizeUrl("http://192.168.1.10:8099"))
+    }
+
     @Test
     fun splitsNameOnLastSpace() {
         assertEquals("Anna" to "Svensson", SslkSync.splitName("Anna Svensson"))
