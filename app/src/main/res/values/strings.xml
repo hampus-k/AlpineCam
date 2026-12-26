@@ -102,7 +102,7 @@
     <string name="retag_title">Vem är på klippet?</string>
     <string name="selected_count">%1$d markerade</string>
     <string name="delete_clips_title">Radera %1$d klipp?</string>
-    <string name="delete_clips_text">Filerna och analyserna av dem tas bort från telefonen. Det som är publicerat i SSLK Pass ligger kvar där.</string>
+    <string name="delete_clips_text">Filerna och analyserna av dem tas bort från telefonen. Det som är publicerat i SSLK Coachen ligger kvar där.</string>
     <string name="unknown_racer">Okänd åkare</string>
 
     <string name="open_externally">Öppna i annan app</string>
@@ -174,9 +174,9 @@
     <string name="resolution">Upplösning</string>
     <string name="frame_rate">Bildfrekvens</string>
     <string name="settings_hint">Bara lägen som telefonens bakre kamera stöder visas. Video spelas in utan ljud.</string>
-    <!-- SSLK Pass -->
-    <string name="sslk_title">SSLK Pass</string>
-    <string name="sslk_intro">Logga in med ditt tränarkonto i SSLK Pass för att hämta åkarna och kommande pass därifrån och publicera filmer till åkarna. Appen fungerar som vanligt utan inloggning.</string>
+    <!-- SSLK Coachen -->
+    <string name="sslk_title">SSLK Coachen</string>
+    <string name="sslk_intro">Logga in med ditt tränarkonto i SSLK Coachen för att hämta åkarna och kommande pass därifrån och publicera filmer till åkarna. Appen fungerar som vanligt utan inloggning.</string>
     <string name="sslk_url">Adress</string>
     <string name="sslk_username">Användarnamn</string>
     <string name="sslk_password">Lösenord</string>
@@ -185,17 +185,17 @@
     <string name="sslk_logged_in_as">Inloggad som %1$s</string>
     <string name="sslk_valid_until">Inloggningen gäller till %1$s.</string>
     <string name="sslk_expired">Inloggningen har gått ut. Logga in igen.</string>
-    <string name="sslk_sync_riders">Hämta åkare från SSLK Pass</string>
+    <string name="sslk_sync_riders">Hämta åkare från SSLK Coachen</string>
     <string name="sslk_last_sync">Åkare och pass hämtades senast %1$s.</string>
     <string name="sslk_never_synced">Åkare och pass har inte hämtats än.</string>
-    <string name="sslk_sync_done">Åkare från SSLK Pass: %1$d nya, %2$d ändrade, %3$d arkiverade.</string>
-    <string name="sslk_sync_all">Hämta åkare och pass från SSLK Pass</string>
+    <string name="sslk_sync_done">Åkare från SSLK Coachen: %1$d nya, %2$d ändrade, %3$d arkiverade.</string>
+    <string name="sslk_sync_all">Hämta åkare och pass från SSLK Coachen</string>
     <string name="sslk_sync_all_done">Åkare: %1$d nya, %2$d ändrade, %3$d arkiverade. Pass: %4$d nya, %5$d ändrade, %6$d borttagna.</string>
-    <string name="sslk_session_readonly">Passet kommer från SSLK Pass. Datum och plats ändras där.</string>
-    <string name="sslk_error">SSLK Pass: %1$s</string>
-    <string name="sslk_network_error">Kunde inte nå SSLK Pass. Kontrollera nätet.</string>
+    <string name="sslk_session_readonly">Passet kommer från SSLK Coachen. Datum och plats ändras där.</string>
+    <string name="sslk_error">SSLK Coachen: %1$s</string>
+    <string name="sslk_network_error">Kunde inte nå SSLK Coachen. Kontrollera nätet.</string>
     <string name="sslk_badge">SSLK</string>
-    <string name="sslk_racer_readonly">Åkaren kommer från SSLK Pass. Namn och grupp ändras där.</string>
+    <string name="sslk_racer_readonly">Åkaren kommer från SSLK Coachen. Namn och grupp ändras där.</string>
     <string name="sslk_session">SSLK-pass</string>
     <string name="sslk_session_none">Inget SSLK-pass kopplat</string>
     <string name="sslk_link_session">Koppla</string>
@@ -203,14 +203,14 @@
     <string name="sslk_pick_session">Välj SSLK-pass</string>
     <string name="sslk_no_sessions">Inga SSLK-pass inom tre dagar från passets datum.</string>
     <string name="sslk_unlink_session">Inget SSLK-pass</string>
-    <string name="sslk_publish">Publicera i SSLK Pass (%1$d)</string>
+    <string name="sslk_publish">Publicera i SSLK Coachen (%1$d)</string>
     <string name="sslk_publish_none">Inget nytt att publicera</string>
-    <string name="sslk_publish_hint">Klipp på SSLK-åkare med YouTube-länk publiceras. Analyserna följer med. %1$d klipp på SSLK-åkare saknar länk.</string>
+    <string name="sslk_publish_hint">Klipp som är uppladdade till YouTube kan publiceras direkt. Analyserna följer med. %1$d klipp på SSLK-åkare saknar länk och kan publiceras senare.</string>
     <string name="sslk_publish_waiting">Väntar på nät för att publicera …</string>
     <string name="sslk_publish_running">Publicerar …</string>
     <string name="sslk_publish_done">Publicerat: %1$d nya, %2$d uppdaterade, %3$d borttagna.</string>
     <string name="sslk_publish_failed">Publiceringen misslyckades: %1$s</string>
-    <string name="sslk_published">I SSLK Pass</string>
+    <string name="sslk_published">I SSLK Coachen</string>
     <string name="sslk_needs_update">Ändrad, publiceras igen</string>
     <string name="youtube_link">YouTube-länk …</string>
     <string name="youtube_link_title">YouTube-länk</string>
@@ -232,11 +232,14 @@
     <string name="youtube_not_connected">Logga in på YouTube under Inställningar för att synka klippen.</string>
     <string name="youtube_waiting_wifi">Väntar på wifi för att ladda upp …</string>
     <string name="youtube_waiting">Väntar på nät för att ladda upp …</string>
-    <string name="youtube_retrying">Uppladdningen misslyckades: %1$s. Den försöker igen om en stund.</string>
+    <string name="youtube_retrying">Uppladdningen avbröts. Den försöker igen om en stund.</string>
     <string name="youtube_sync_starting">Förbereder uppladdning …</string>
     <string name="youtube_sync_progress">Klipp %1$d av %2$d, %3$d %%</string>
     <string name="youtube_sync_done">Uppladdat till YouTube: %1$d klipp.</string>
-    <string name="youtube_sync_failed">YouTube-synken misslyckades: %1$s</string>
+    <string name="youtube_daily_limit">YouTubes dygnsgräns är nådd. %1$d klipp återstår. Synka igen om ett dygn.</string>
+    <string name="youtube_clips_failed">%1$d klipp kunde inte laddas upp. Prova att synka igen.</string>
+    <string name="youtube_sync_failed">YouTube-synken misslyckades. Prova igen.</string>
+    <string name="youtube_sync_failed_reason">YouTube-synken misslyckades (%1$s). Prova igen.</string>
     <string name="youtube_sync_needs_login">Logga in på YouTube igen under Inställningar.</string>
     <string name="youtube_sync_cancel">Avbryt</string>
     <string name="youtube_channel_name">Uppladdning till YouTube</string>

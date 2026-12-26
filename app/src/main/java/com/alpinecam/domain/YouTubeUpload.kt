@@ -21,6 +21,13 @@ object YouTubeUpload {
     /** Längden på nästa bit. */
     fun chunkLength(offset: Long, total: Long, chunk: Long = CHUNK_BYTES): Long = minOf(chunk, total - offset)
 
+    /**
+     * Felkoder som gäller alla klipp till nästa dygn: kanalens gräns för antal videor
+     * (`uploadLimitExceeded`) och appens API-kvot (`quotaExceeded`, `dailyLimitExceeded`).
+     */
+    fun isDailyLimit(reason: String?): Boolean =
+        reason in setOf("uploadLimitExceeded", "quotaExceeded", "dailyLimitExceeded")
+
     /** Beskrivning på videon. */
     fun description(location: String, discipline: Discipline, date: java.time.LocalDate): String {
         val place = location.trim().ifEmpty { null }

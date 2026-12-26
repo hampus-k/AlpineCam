@@ -2,6 +2,7 @@ package com.alpinecam.data.youtube
 
 import android.content.Context
 import android.net.Uri
+import android.util.Log
 import com.alpinecam.data.MediaStorage
 import com.alpinecam.data.db.AlpineCamDatabase
 import com.alpinecam.data.db.ClipEntity
@@ -20,7 +21,8 @@ import kotlinx.coroutines.flow.update
 /** Inloggningen måste göras om i appen (Googles dialog), t.ex. efter att åtkomsten tagits bort. */
 class YouTubeConsentNeeded : Exception("Logga in på YouTube igen i inställningarna")
 
-data class YouTubeSyncResult(val uploaded: Int, val errors: List<String>)
+/** [failed] är klipp som inte gick att ladda upp. [dailyLimit] betyder att YouTube inte tar emot fler i dag. */
+data class YouTubeSyncResult(val uploaded: Int = 0, val failed: Int = 0, val dailyLimit: Boolean = false)
 
 /** Hur långt synken har kommit, för passvyn. */
 data class YouTubeProgress(val clipIndex: Int, val clipCount: Int, val percent: Int)
@@ -37,13 +39,13 @@ class YouTubeRepository(
     private val racerDao = db.racerDao()
     private val uploader = YouTubeUploader(context.contentResolver)
 
-    private val _retryErrors = MutableStateFlow<Map<Long, String>>(emptyMap())
+    private val _retryErrors = MutableStateFlow<Set<Long>>(emptySet())
 
-    /** Pass-id → felet som gör att synken ska försökas igen. */
-    val retryErrors: StateFlow<Map<Long, String>> = _retryErrors.asStateFlow()
+    /** Pass vars synk misslyckades och ska försökas igen. */
+    val retryErrors: StateFlow<Set<Long>> = _retryErrors.asStateFlow()
 
-    fun setRetryError(sessionId: Long, error: String?) =
-        _retryErrors.update { if (error == null) it - sessionId else it + (sessionId to error) }
+    fun setRetryError(sessionId: Long, failed: Boolean) =
+        _retryErrors.update { if (failed) it + sessionId else it - sessionId }
 
     /** Håller köade synkar i takt med inställningen för wifi, även sådana som köades före en ändring. */
     suspend fun followNetworkSetting() =
@@ -56,23 +58,25 @@ class YouTubeRepository(
         clipDao.getForSession(sessionId).filter { it.needsUpload() }
 
     /**
-     * Laddar upp passets klipp ett i taget. Ett fel på ett klipp stoppar inte de andra; fel som gäller
-     * alla (inloggning, kvot, nätverk) avbryter och kastas vidare så att synken kan försökas igen.
+     * Laddar upp passets klipp ett i taget. Ett fel på ett klipp stoppar inte de andra. En nådd dygnsgräns
+     * avslutar synken, och andra fel som gäller alla (inloggning, nätverk) kastas vidare så att den kan
+     * försökas igen. Klipp som redan är uppladdade behåller sin länk och kan publiceras i samtliga fall.
      */
     suspend fun syncSession(sessionId: Long, onProgress: suspend (YouTubeProgress) -> Unit): YouTubeSyncResult {
-        val session = sessionDao.get(sessionId) ?: return YouTubeSyncResult(0, emptyList())
+        val session = sessionDao.get(sessionId) ?: return YouTubeSyncResult()
         val clips = pendingClips(sessionId)
         val racers = racerDao.getAll().associateBy { it.id }
         var token = token()
         var uploaded = 0
-        val errors = mutableListOf<String>()
+        var failed = 0
         for ((index, original) in clips.withIndex()) {
             // Läs om klippet: det kan ha taggats om eller fått en länk sedan listan hämtades.
             val clip = clipDao.get(original.id)?.takeIf { it.needsUpload() } ?: continue
             val uri = Uri.parse(clip.uri!!)
             val size = storage.size(uri)
             if (size <= 0) {
-                errors += "${clip.fileName}: filen går inte att läsa"
+                Log.w(TAG, "${clip.fileName}: filen går inte att läsa")
+                failed++
                 continue
             }
             val racer = clip.racerId?.let { racers[it] }
@@ -100,6 +104,10 @@ class YouTubeRepository(
                     break
                 } catch (e: YouTubeException) {
                     when {
+                        e.dailyLimit -> {
+                            Log.w(TAG, "${clip.fileName}: ${e.message}")
+                            return YouTubeSyncResult(uploaded, failed, dailyLimit = true)
+                        }
                         e.unauthorized && attempt == 0 -> {
                             // Token har gått ut: hämta en ny och försök en gång till.
                             YouTubeAuth.clearToken(context, token)
@@ -112,14 +120,15 @@ class YouTubeRepository(
                         }
                         e.unauthorized || e.forbidden || e.status >= 500 -> throw e
                         else -> {
-                            errors += "${clip.fileName}: ${e.message}"
+                            Log.w(TAG, "${clip.fileName}: ${e.message}")
+                            failed++
                             break
                         }
                     }
                 }
             }
         }
-        return YouTubeSyncResult(uploaded, errors)
+        return YouTubeSyncResult(uploaded, failed)
     }
 
     private suspend fun uploadOne(
@@ -157,4 +166,8 @@ class YouTubeRepository(
 
     private fun ClipEntity.needsUpload() =
         type == ClipType.VIDEO && status == ClipStatus.DONE && uri != null && youtubeId == null
+
+    private companion object {
+        const val TAG = "YouTubeSync"
+    }
 }

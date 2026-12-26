@@ -24,6 +24,14 @@ class YouTubeUploadTest {
     }
 
     @Test
+    fun dailyLimits() {
+        assertEquals(true, YouTubeUpload.isDailyLimit("uploadLimitExceeded"))
+        assertEquals(true, YouTubeUpload.isDailyLimit("quotaExceeded"))
+        assertEquals(false, YouTubeUpload.isDailyLimit("invalidTitle"))
+        assertEquals(false, YouTubeUpload.isDailyLimit(null))
+    }
+
+    @Test
     fun description() {
         val d = LocalDate.parse("2026-12-20")
         assertEquals("Inspelad med AlpineCam · Åre · SL · 2026-12-20", YouTubeUpload.description(" Åre ", Discipline.SL, d))

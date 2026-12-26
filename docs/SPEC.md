@@ -180,6 +180,7 @@ Tränaren kan välja att ladda upp passets klipp till sitt eget YouTube-konto so
 3. Klippen laddas upp i bakgrunden med WorkManager och resumable upload, som standard bara på wifi. Ändras wifi-inställningen gäller den även det som redan är köat. En avbruten uppladdning fortsätter där den slutade.
 4. Varje video laddas upp som olistad. Titel och beskrivning fylls i från åkare, pass och åknummer, t.ex. “Svensson Anna – SL 2026-12-18 – åk 3”.
 5. Videons id och länk sparas på klippet i databasen. Klipplistan visar vilka klipp som är uppladdade, och länken kan kopieras eller delas.
+6. Fel visas som en kort rad på svenska, inte som YouTubes egna feltexter. När en dygnsgräns är nådd (`uploadLimitExceeded` för kanalen eller API-kvoten) slutar synken att försöka, och tränaren synkar resten senare.
 
 Villkor från Google:
 
@@ -199,7 +200,7 @@ Tränaren kan publicera passets YouTube-länkar i SSLK Pass, så att åkarna ser
 | SP-02 | Hämta åkarna i tränarens grupper (`GET /api/riders`) och spara en lokal kopia med SSLK-id och grupp. Listan synkas när telefonen har nät, och inspelningen fungerar utan täckning. | Ska |
 | SP-03 | SSLK-åkare ändras bara i SSLK Pass och är skrivskyddade i appen. Lokala åkare finns kvar bredvid och märks tydligt. En åkare som tagits bort i SSLK Pass arkiveras i appen, så att gamla klipp behåller namnet. | Ska |
 | SP-04 | Koppla ett AlpineCam-pass till ett publicerat SSLK-pass samma dag (`GET /api/sessions`). | Bör |
-| SP-05 | Knappen "Publicera i SSLK Pass" i passet skapar en film (`POST /api/videos`) för varje YouTube-uppladdat klipp på en SSLK-åkare: länk, datum, rubrik, SSLK-pass och åkaren. Filmens id sparas på klippet så att den inte publiceras två gånger. | Ska |
+| SP-05 | Knappen "Publicera i SSLK Coachen" i passet skapar en film (`POST /api/videos`) för varje YouTube-uppladdat klipp på en SSLK-åkare: länk, datum, rubrik, SSLK-pass och åkaren. Filmens id sparas på klippet så att den inte publiceras två gånger. De uppladdade klippen kan publiceras även om andra klipp i passet inte har kunnat laddas upp; resten publiceras senare. | Ska |
 | SP-06 | Klipp på lokala eller okända åkare publiceras inte. De får bara sin YouTube-länk i appen. | Ska |
 | SP-07 | Publiceringen köas och körs när det finns nät, på samma sätt som YouTube-synken. | Ska |
 | SP-08 | Taggas ett publicerat klipp om, uppdateras filmen i SSLK Pass (`PUT /api/videos/{id}`). | Bör |
