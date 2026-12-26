@@ -42,7 +42,7 @@ class SslkClient(private val baseUrl: String, private val token: String? = null)
         val body = JSONObject().put("username", username).put("password", password)
         val res = request("POST", "/api/auth/login", body)
         val cookie = res.setCookies.firstNotNullOfOrNull { parseCookie(it, COOKIE) }
-            ?: throw SslkException(500, "SSLK Pass skickade ingen inloggning")
+            ?: throw SslkException(500, "SSLK Coachen skickade ingen inloggning")
         val json = JSONObject(res.body)
         return SslkLogin(
             token = cookie,

@@ -13,12 +13,14 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /** Ett fel från YouTube. [status] 401 betyder att åtkomsttoken inte gäller. */
-class YouTubeException(val status: Int, message: String) : IOException(message) {
+class YouTubeException(val status: Int, message: String, val reason: String? = null) : IOException(message) {
     val unauthorized: Boolean get() = status == 401
     /** Uppladdningssessionen finns inte längre och måste startas om. */
     val sessionGone: Boolean get() = status == 404 || status == 410
     /** T.ex. slut på dagskvoten. Lönar sig inte att försöka igen direkt. */
     val forbidden: Boolean get() = status == 403
+    /** En dygnsgräns är nådd, så inga fler klipp går att ladda upp just nu. */
+    val dailyLimit: Boolean get() = YouTubeUpload.isDailyLimit(reason)
 }
 
 data class VideoMetadata(val title: String, val description: String)
@@ -147,12 +149,10 @@ class YouTubeUploader(private val resolver: ContentResolver) {
 
     private fun error(conn: HttpURLConnection, status: Int): YouTubeException {
         val text = runCatching { conn.errorStream?.use { it.readBytes().toString(Charsets.UTF_8) } }.getOrNull().orEmpty()
-        val message = runCatching {
-            val err = JSONObject(text).getJSONObject("error")
-            val reason = err.optJSONArray("errors")?.optJSONObject(0)?.optString("reason").orEmpty()
-            listOf(err.optString("message"), reason).filter { it.isNotBlank() }.joinToString(" – ")
-        }.getOrNull()?.ifBlank { null } ?: "HTTP $status"
-        return YouTubeException(status, message)
+        val err = runCatching { JSONObject(text).getJSONObject("error") }.getOrNull()
+        val reason = err?.optJSONArray("errors")?.optJSONObject(0)?.optString("reason")?.ifBlank { null }
+        val message = listOfNotNull(err?.optString("message")?.ifBlank { null }, reason).joinToString(" – ")
+        return YouTubeException(status, message.ifEmpty { "HTTP $status" }, reason)
     }
 
     private fun InputStream.skipFully(n: Long) {

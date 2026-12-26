@@ -4,6 +4,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.Context
 import android.content.pm.ServiceInfo
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
@@ -28,13 +29,14 @@ import java.util.concurrent.TimeUnit
 sealed interface YouTubeSyncStatus {
     data object Idle : YouTubeSyncStatus
     /**
-     * Köad och väntar på nät, eller på wifi om [wifiOnly]. [error] är felet från det senaste försöket,
-     * om det misslyckades och ska göras om.
+     * Köad och väntar på nät, eller på wifi om [wifiOnly]. [retrying] betyder att det senaste försöket
+     * misslyckades och ska göras om.
      */
-    data class Waiting(val wifiOnly: Boolean, val error: String?) : YouTubeSyncStatus
+    data class Waiting(val wifiOnly: Boolean, val retrying: Boolean) : YouTubeSyncStatus
     data class Running(val progress: YouTubeProgress?) : YouTubeSyncStatus
-    data class Done(val uploaded: Int, val errors: List<String>) : YouTubeSyncStatus
-    data class Failed(val message: String, val needsLogin: Boolean) : YouTubeSyncStatus
+    data class Done(val result: YouTubeSyncResult) : YouTubeSyncStatus
+    /** [reason] är YouTubes korta felkod, om den finns. */
+    data class Failed(val reason: String?, val needsLogin: Boolean) : YouTubeSyncStatus
 }
 
 /**
@@ -47,27 +49,33 @@ class YouTubeSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
     override suspend fun doWork(): Result {
         val sessionId = inputData.getLong(KEY_SESSION, -1)
         val repo = (applicationContext as AlpineCamApp).container.youtube
-        repo.setRetryError(sessionId, null)
+        repo.setRetryError(sessionId, false)
         runCatching { setForeground(foregroundInfo(null)) }
         return try {
             val r = repo.syncSession(sessionId) { p ->
                 setProgress(workDataOf(KEY_INDEX to p.clipIndex, KEY_COUNT to p.clipCount, KEY_PERCENT to p.percent))
                 runCatching { setForeground(foregroundInfo(p)) }
             }
-            Result.success(workDataOf(KEY_UPLOADED to r.uploaded, KEY_ERRORS to r.errors.toTypedArray()))
+            Result.success(workDataOf(KEY_UPLOADED to r.uploaded, KEY_FAILED to r.failed, KEY_DAILY_LIMIT to r.dailyLimit))
         } catch (e: YouTubeConsentNeeded) {
-            Result.failure(workDataOf(KEY_MESSAGE to e.message, KEY_NEEDS_LOGIN to true))
+            Result.failure(workDataOf(KEY_NEEDS_LOGIN to true))
         } catch (e: YouTubeException) {
-            if (e.forbidden || runAttemptCount >= MAX_ATTEMPTS) Result.failure(workDataOf(KEY_MESSAGE to e.message))
+            if (e.forbidden || runAttemptCount >= MAX_ATTEMPTS) fail(e, e.reason ?: "HTTP ${e.status}")
             else retry(repo, sessionId, e)
         } catch (e: IOException) {
-            if (runAttemptCount >= MAX_ATTEMPTS) Result.failure(workDataOf(KEY_MESSAGE to (e.message ?: "Nätverksfel")))
+            if (runAttemptCount >= MAX_ATTEMPTS) fail(e, null)
             else retry(repo, sessionId, e)
         }
     }
 
+    private fun fail(e: IOException, reason: String?): Result {
+        Log.w(TAG, "Synken avbröts", e)
+        return Result.failure(workDataOf(KEY_REASON to reason))
+    }
+
     private fun retry(repo: YouTubeRepository, sessionId: Long, e: IOException): Result {
-        repo.setRetryError(sessionId, e.message ?: e.javaClass.simpleName)
+        Log.w(TAG, "Synken försöker igen", e)
+        repo.setRetryError(sessionId, true)
         return Result.retry()
     }
 
@@ -98,9 +106,11 @@ class YouTubeSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
         private const val KEY_COUNT = "count"
         private const val KEY_PERCENT = "percent"
         private const val KEY_UPLOADED = "uploaded"
-        private const val KEY_ERRORS = "errors"
-        private const val KEY_MESSAGE = "message"
+        private const val KEY_FAILED = "failed"
+        private const val KEY_DAILY_LIMIT = "daily_limit"
+        private const val KEY_REASON = "reason"
         private const val KEY_NEEDS_LOGIN = "needs_login"
+        private const val TAG = "YouTubeSync"
         private const val MAX_ATTEMPTS = 8
         private const val CHANNEL = "youtube_upload"
         private const val NOTIFICATION_ID = 4711
@@ -139,7 +149,7 @@ class YouTubeSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
             WorkManager.getInstance(context).cancelUniqueWork(workName(sessionId))
         }
 
-        fun status(context: Context, sessionId: Long, retryErrors: Flow<Map<Long, String>>): Flow<YouTubeSyncStatus> =
+        fun status(context: Context, sessionId: Long, retryErrors: Flow<Set<Long>>): Flow<YouTubeSyncStatus> =
             combine(
                 WorkManager.getInstance(context).getWorkInfosForUniqueWorkFlow(workName(sessionId)),
                 retryErrors,
@@ -148,7 +158,7 @@ class YouTubeSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
                 when (info.state) {
                     WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> YouTubeSyncStatus.Waiting(
                         wifiOnly = info.constraints.requiredNetworkType == NetworkType.UNMETERED,
-                        error = errors[sessionId].takeIf { info.runAttemptCount > 0 },
+                        retrying = info.runAttemptCount > 0 && sessionId in errors,
                     )
                     WorkInfo.State.RUNNING -> {
                         val count = info.progress.getInt(KEY_COUNT, 0)
@@ -158,11 +168,14 @@ class YouTubeSyncWorker(context: Context, params: WorkerParameters) : CoroutineW
                         )
                     }
                     WorkInfo.State.SUCCEEDED -> YouTubeSyncStatus.Done(
-                        info.outputData.getInt(KEY_UPLOADED, 0),
-                        info.outputData.getStringArray(KEY_ERRORS)?.toList().orEmpty(),
+                        YouTubeSyncResult(
+                            uploaded = info.outputData.getInt(KEY_UPLOADED, 0),
+                            failed = info.outputData.getInt(KEY_FAILED, 0),
+                            dailyLimit = info.outputData.getBoolean(KEY_DAILY_LIMIT, false),
+                        )
                     )
                     WorkInfo.State.FAILED -> YouTubeSyncStatus.Failed(
-                        info.outputData.getString(KEY_MESSAGE).orEmpty(),
+                        info.outputData.getString(KEY_REASON),
                         info.outputData.getBoolean(KEY_NEEDS_LOGIN, false),
                     )
                     WorkInfo.State.CANCELLED -> YouTubeSyncStatus.Idle

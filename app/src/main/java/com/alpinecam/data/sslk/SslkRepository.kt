@@ -250,7 +250,7 @@ class SslkRepository(
      */
     suspend fun publishSession(sessionId: Long): PublishResult {
         val session = sessionDao.get(sessionId) ?: return PublishResult()
-        val client = store.client() ?: throw SslkException(401, "Inte inloggad i SSLK Pass")
+        val client = store.client() ?: throw SslkException(401, "Inte inloggad i SSLK Coachen")
         val racers = racerDao.getAll().associateBy { it.id }
         var result = PublishResult()
         relinkVideos(client, session, racers)
@@ -420,7 +420,7 @@ class SslkRepository(
 
     /** Kör ett anrop med inloggningen. En utgången inloggning (401) loggar ut. */
     private suspend fun <T> authed(block: suspend (SslkClient) -> T): T {
-        val client = store.client() ?: throw SslkException(401, "Inte inloggad i SSLK Pass")
+        val client = store.client() ?: throw SslkException(401, "Inte inloggad i SSLK Coachen")
         try {
             return block(client)
         } catch (e: SslkException) {

@@ -6,6 +6,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.pm.PackageManager
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -31,6 +32,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.clickable
@@ -190,48 +192,53 @@ fun SessionDetailScreen(
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         if (session == null) return@Scaffold
-        Column(Modifier.padding(padding).fillMaxSize()) {
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
-                Text(
-                    listOf(session.location.ifBlank { stringResource(R.string.no_location) }, disciplineLabel(session.discipline))
-                        .joinToString(" · "),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(statusLabel(session.status), style = MaterialTheme.typography.labelLarge)
-                if (session.note.isNotBlank()) Text(session.note, style = MaterialTheme.typography.bodyMedium)
-                Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Button(onClick = onCamera, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) {
-                        Icon(Icons.Default.CameraAlt, null)
-                        Text(stringResource(R.string.open_camera), Modifier.padding(start = 8.dp))
-                    }
-                    if (session.status == SessionStatus.FINISHED) {
-                        OutlinedButton(
-                            onClick = { vm.setStatus(SessionStatus.ONGOING) },
-                            modifier = Modifier.weight(1f).heightIn(min = 64.dp),
-                        ) { Text(stringResource(R.string.reopen_session)) }
-                    } else {
-                        OutlinedButton(
-                            onClick = { vm.setStatus(SessionStatus.FINISHED) },
-                            modifier = Modifier.weight(1f).heightIn(min = 64.dp),
-                        ) {
-                            Icon(Icons.Default.CheckCircle, null)
-                            Text(stringResource(R.string.finish_session), Modifier.padding(start = 8.dp))
+        // Allt ligger i samma lista, så att knapparna alltid går att rulla fram, även liggande.
+        LazyColumn(Modifier.padding(padding).fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
+            item(key = "session") {
+                Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
+                    Text(
+                        listOf(session.location.ifBlank { stringResource(R.string.no_location) }, disciplineLabel(session.discipline))
+                            .joinToString(" · "),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(statusLabel(session.status), style = MaterialTheme.typography.labelLarge)
+                    if (session.note.isNotBlank()) Text(session.note, style = MaterialTheme.typography.bodyMedium)
+                    Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Button(onClick = onCamera, modifier = Modifier.weight(1f).heightIn(min = 64.dp)) {
+                            Icon(Icons.Default.CameraAlt, null)
+                            Text(stringResource(R.string.open_camera), Modifier.padding(start = 8.dp))
+                        }
+                        if (session.status == SessionStatus.FINISHED) {
+                            OutlinedButton(
+                                onClick = { vm.setStatus(SessionStatus.ONGOING) },
+                                modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                            ) { Text(stringResource(R.string.reopen_session)) }
+                        } else {
+                            OutlinedButton(
+                                onClick = { vm.setStatus(SessionStatus.FINISHED) },
+                                modifier = Modifier.weight(1f).heightIn(min = 64.dp),
+                            ) {
+                                Icon(Icons.Default.CheckCircle, null)
+                                Text(stringResource(R.string.finish_session), Modifier.padding(start = 8.dp))
+                            }
                         }
                     }
                 }
+                if (state.youtubeConnected || state.youtubePending > 0) {
+                    YouTubePanel(state, onSync = startYoutubeSync, onCancel = vm::cancelYoutubeSync)
+                }
+                if (state.sslkLoggedIn || session.sslkSessionId != null) {
+                    SslkPanel(state, session, onPick = vm::openSslkPicker, onPublish = vm::publishToSslk)
+                }
             }
-            if (state.youtubeConnected || state.youtubePending > 0) {
-                YouTubePanel(state, onSync = startYoutubeSync, onCancel = vm::cancelYoutubeSync)
-            }
-            if (state.sslkLoggedIn || session.sslkSessionId != null) {
-                SslkPanel(state, session, onPick = vm::openSslkPicker, onPublish = vm::publishToSslk)
-            }
-            TabRow(selectedTabIndex = tab) {
-                Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.tab_clips, state.clipCount)) })
-                Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.tab_participants, state.participants.size)) })
+            item(key = "tabs") {
+                TabRow(selectedTabIndex = tab) {
+                    Tab(tab == 0, { tab = 0 }, text = { Text(stringResource(R.string.tab_clips, state.clipCount)) })
+                    Tab(tab == 1, { tab = 1 }, text = { Text(stringResource(R.string.tab_participants, state.participants.size)) })
+                }
             }
             if (tab == 0) {
-                ClipList(
+                clipItems(
                     state = state,
                     analyzedClips = analyzedClips,
                     onAnalyze = onAnalyze,
@@ -241,7 +248,7 @@ fun SessionDetailScreen(
                     onDelete = { confirmDeleteClips = setOf(it.id) },
                 )
             } else {
-                ParticipantList(state.participants, onMove = vm::moveParticipant)
+                participantItems(state.participants, onMove = vm::moveParticipant)
             }
         }
     }
@@ -357,8 +364,7 @@ private fun RetagOption(label: String, current: Boolean, onClick: () -> Unit) {
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm:ss")
 
 @OptIn(ExperimentalFoundationApi::class)
-@Composable
-private fun ClipList(
+private fun LazyListScope.clipItems(
     state: SessionDetailState,
     analyzedClips: Set<Long>,
     onAnalyze: (Long) -> Unit,
@@ -367,113 +373,109 @@ private fun ClipList(
     onYoutube: (ClipEntity) -> Unit,
     onDelete: (ClipEntity) -> Unit,
 ) {
-    val context = LocalContext.current
     if (state.clipGroups.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.no_clips))
-        }
+        item(key = "no-clips") { EmptyText(R.string.no_clips) }
         return
     }
     val selecting = state.selection.isNotEmpty()
-    LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
-        state.clipGroups.forEach { group ->
-            item(key = "header-${group.racer?.id ?: "unknown"}") {
-                Text(
-                    group.racer?.fullName ?: stringResource(R.string.unknown_racer),
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                )
-            }
-            items(group.clips, key = { it.id }) { clip ->
-                var menuOpen by remember { mutableStateOf(false) }
-                val selected = clip.id in state.selection
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                        .combinedClickable(
-                            onClick = {
-                                if (selecting) onToggleSelect(clip.id) else onAnalyze(clip.id)
-                            },
-                            onLongClick = { onToggleSelect(clip.id) },
-                        )
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    ClipThumbnail(clip)
-                    Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                        val runText = clip.runNumber?.let { stringResource(R.string.run_number, it) }
-                        val kind = if (clip.type == ClipType.VIDEO) formatDuration(clip.durationMs) else stringResource(R.string.photo)
+    state.clipGroups.forEach { group ->
+        item(key = "header-${group.racer?.id ?: "unknown"}") {
+            Text(
+                group.racer?.fullName ?: stringResource(R.string.unknown_racer),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        items(group.clips, key = { it.id }) { clip ->
+            val context = LocalContext.current
+            var menuOpen by remember { mutableStateOf(false) }
+            val selected = clip.id in state.selection
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                    .combinedClickable(
+                        onClick = {
+                            if (selecting) onToggleSelect(clip.id) else onAnalyze(clip.id)
+                        },
+                        onLongClick = { onToggleSelect(clip.id) },
+                    )
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ClipThumbnail(clip)
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    val runText = clip.runNumber?.let { stringResource(R.string.run_number, it) }
+                    val kind = if (clip.type == ClipType.VIDEO) formatDuration(clip.durationMs) else stringResource(R.string.photo)
+                    Text(
+                        listOfNotNull(runText, kind).joinToString(" · "),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Text(
+                        Instant.ofEpochMilli(clip.startedAt).atZone(ZoneId.systemDefault()).format(timeFormat),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    val badges = listOfNotNull(
+                        if (clip.id in analyzedClips) stringResource(R.string.analysis_badge) else null,
+                        if (clip.youtubeId != null) stringResource(R.string.youtube_badge) else null,
+                        when {
+                            clip.sslkVideoId != null && (clip.sslkNeedsUpdate || clip.id in state.sslkPendingAnalyses) -> stringResource(R.string.sslk_needs_update)
+                            clip.sslkVideoId != null -> stringResource(R.string.sslk_published)
+                            else -> null
+                        },
+                    )
+                    if (badges.isNotEmpty()) {
+                        Text(badges.joinToString(" · "), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                    }
+                    if (clip.status == ClipStatus.MISSING) {
                         Text(
-                            listOfNotNull(runText, kind).joinToString(" · "),
-                            style = MaterialTheme.typography.titleMedium,
+                            stringResource(R.string.clip_missing),
+                            color = MaterialTheme.colorScheme.error,
                             fontWeight = FontWeight.Bold,
                         )
-                        Text(
-                            Instant.ofEpochMilli(clip.startedAt).atZone(ZoneId.systemDefault()).format(timeFormat),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        val badges = listOfNotNull(
-                            if (clip.id in analyzedClips) stringResource(R.string.analysis_badge) else null,
-                            if (clip.youtubeId != null) stringResource(R.string.youtube_badge) else null,
-                            when {
-                                clip.sslkVideoId != null && (clip.sslkNeedsUpdate || clip.id in state.sslkPendingAnalyses) -> stringResource(R.string.sslk_needs_update)
-                                clip.sslkVideoId != null -> stringResource(R.string.sslk_published)
-                                else -> null
-                            },
-                        )
-                        if (badges.isNotEmpty()) {
-                            Text(badges.joinToString(" · "), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                        }
-                        if (clip.status == ClipStatus.MISSING) {
-                            Text(
-                                stringResource(R.string.clip_missing),
-                                color = MaterialTheme.colorScheme.error,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-                    Box {
-                        IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
-                        DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.open_externally)) },
-                                onClick = { menuOpen = false; openClip(context, clip) },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.retag)) },
-                                onClick = { menuOpen = false; onRetag(clip) },
-                            )
-                            clip.youtubeId?.let { id ->
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.copy_link)) },
-                                    onClick = {
-                                        menuOpen = false
-                                        val clipboard = context.getSystemService(ClipboardManager::class.java)
-                                        clipboard.setPrimaryClip(ClipData.newPlainText("YouTube", YouTubeLinks.shareUrl(id)))
-                                        Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
-                                    },
-                                )
-                            }
-                            if (clip.type == ClipType.VIDEO) {
-                                DropdownMenuItem(
-                                    text = { Text(stringResource(R.string.youtube_link)) },
-                                    onClick = { menuOpen = false; onYoutube(clip) },
-                                )
-                            }
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.delete)) },
-                                onClick = { menuOpen = false; onDelete(clip) },
-                            )
-                        }
                     }
                 }
-                HorizontalDivider()
+                Box {
+                    IconButton(onClick = { menuOpen = true }) { Icon(Icons.Default.MoreVert, stringResource(R.string.more)) }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.open_externally)) },
+                            onClick = { menuOpen = false; openClip(context, clip) },
+                        )
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.retag)) },
+                            onClick = { menuOpen = false; onRetag(clip) },
+                        )
+                        clip.youtubeId?.let { id ->
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.copy_link)) },
+                                onClick = {
+                                    menuOpen = false
+                                    val clipboard = context.getSystemService(ClipboardManager::class.java)
+                                    clipboard.setPrimaryClip(ClipData.newPlainText("YouTube", YouTubeLinks.shareUrl(id)))
+                                    Toast.makeText(context, R.string.link_copied, Toast.LENGTH_SHORT).show()
+                                },
+                            )
+                        }
+                        if (clip.type == ClipType.VIDEO) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.youtube_link)) },
+                                onClick = { menuOpen = false; onYoutube(clip) },
+                            )
+                        }
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.delete)) },
+                            onClick = { menuOpen = false; onDelete(clip) },
+                        )
+                    }
+                }
             }
+            HorizontalDivider()
         }
     }
 }
@@ -511,9 +513,8 @@ private fun YouTubePanel(state: SessionDetailState, onSync: () -> Unit, onCancel
         when (status) {
             YouTubeSyncStatus.Idle -> Unit
             is YouTubeSyncStatus.Waiting -> {
-                val error = status.error
-                if (error != null) {
-                    Text(stringResource(R.string.youtube_retrying, error), color = MaterialTheme.colorScheme.error)
+                if (status.retrying) {
+                    Text(stringResource(R.string.youtube_retrying), color = MaterialTheme.colorScheme.error)
                 } else {
                     Text(stringResource(if (status.wifiOnly) R.string.youtube_waiting_wifi else R.string.youtube_waiting))
                 }
@@ -529,12 +530,20 @@ private fun YouTubePanel(state: SessionDetailState, onSync: () -> Unit, onCancel
                 }
             }
             is YouTubeSyncStatus.Done -> {
-                Text(stringResource(R.string.youtube_sync_done, status.uploaded))
-                status.errors.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
+                val r = status.result
+                Text(stringResource(R.string.youtube_sync_done, r.uploaded))
+                if (r.dailyLimit && state.youtubePending > 0) {
+                    Text(stringResource(R.string.youtube_daily_limit, state.youtubePending), color = MaterialTheme.colorScheme.error)
+                } else if (r.failed > 0) {
+                    Text(stringResource(R.string.youtube_clips_failed, r.failed), color = MaterialTheme.colorScheme.error)
+                }
             }
             is YouTubeSyncStatus.Failed -> Text(
-                if (status.needsLogin) stringResource(R.string.youtube_sync_needs_login)
-                else stringResource(R.string.youtube_sync_failed, status.message),
+                when {
+                    status.needsLogin -> stringResource(R.string.youtube_sync_needs_login)
+                    status.reason != null -> stringResource(R.string.youtube_sync_failed_reason, status.reason)
+                    else -> stringResource(R.string.youtube_sync_failed)
+                },
                 color = MaterialTheme.colorScheme.error,
             )
         }
@@ -675,29 +684,29 @@ private fun openClip(context: android.content.Context, clip: ClipEntity) {
 }
 
 @Composable
-private fun ParticipantList(participants: List<ParticipantRacer>, onMove: (Long, Int) -> Unit) {
+private fun EmptyText(@StringRes text: Int) {
+    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { Text(stringResource(text)) }
+}
+
+private fun LazyListScope.participantItems(participants: List<ParticipantRacer>, onMove: (Long, Int) -> Unit) {
     if (participants.isEmpty()) {
-        Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.no_participants))
-        }
+        item(key = "no-participants") { EmptyText(R.string.no_participants) }
         return
     }
-    LazyColumn(contentPadding = PaddingValues(bottom = 32.dp)) {
-        itemsIndexed(participants, key = { _, p -> p.racer.id }) { index, p ->
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("${index + 1}.", Modifier.width(36.dp), style = MaterialTheme.typography.titleMedium)
-                Text(p.racer.fullName, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                IconButton(onClick = { onMove(p.racer.id, -1) }, enabled = index > 0) {
-                    Icon(Icons.Default.ArrowUpward, stringResource(R.string.move_up))
-                }
-                IconButton(onClick = { onMove(p.racer.id, 1) }, enabled = index < participants.lastIndex) {
-                    Icon(Icons.Default.ArrowDownward, stringResource(R.string.move_down))
-                }
+    itemsIndexed(participants, key = { _, p -> "participant-${p.racer.id}" }) { index, p ->
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("${index + 1}.", Modifier.width(36.dp), style = MaterialTheme.typography.titleMedium)
+            Text(p.racer.fullName, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            IconButton(onClick = { onMove(p.racer.id, -1) }, enabled = index > 0) {
+                Icon(Icons.Default.ArrowUpward, stringResource(R.string.move_up))
             }
-            HorizontalDivider()
+            IconButton(onClick = { onMove(p.racer.id, 1) }, enabled = index < participants.lastIndex) {
+                Icon(Icons.Default.ArrowDownward, stringResource(R.string.move_down))
+            }
         }
+        HorizontalDivider()
     }
 }
